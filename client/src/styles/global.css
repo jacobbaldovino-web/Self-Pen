@@ -450,6 +450,29 @@ select {
   flex-direction: column;
 }
 
+.workspace.layout-right {
+  flex-direction: row-reverse;
+}
+
+.workspace.layout-quad {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+
+.workspace.layout-quad .code-pane {
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.workspace.layout-quad .preview-region {
+  min-width: 0;
+  min-height: 0;
+  border-top: none;
+}
+
 .editors-region {
   display: flex;
   min-width: 0;
@@ -458,7 +481,8 @@ select {
   background: var(--surface);
 }
 
-.workspace.layout-left .editors-region {
+.workspace.layout-left .editors-region,
+.workspace.layout-right .editors-region {
   flex-direction: column;
 }
 
@@ -501,7 +525,8 @@ select {
   background: var(--surface);
 }
 
-.workspace.layout-left .code-pane + .code-pane {
+.workspace.layout-left .code-pane + .code-pane,
+.workspace.layout-right .code-pane + .code-pane {
   border-top: 1px solid var(--border);
 }
 
@@ -1034,8 +1059,15 @@ th {
     padding-bottom: 4px;
   }
 
-  .workspace.layout-left {
+  .workspace.layout-left,
+  .workspace.layout-right {
     flex-direction: column;
+  }
+
+  .workspace.layout-quad {
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(4, minmax(180px, 1fr));
+    overflow-y: auto;
   }
 
   .workspace.layout-top .editors-region {

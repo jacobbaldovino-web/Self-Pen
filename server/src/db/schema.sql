@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS pens (
   html TEXT NOT NULL DEFAULT '',
   css TEXT NOT NULL DEFAULT '',
   js TEXT NOT NULL DEFAULT '',
-  layout TEXT NOT NULL DEFAULT 'left' CHECK (layout IN ('left', 'top', 'tabs')),
+  layout TEXT NOT NULL DEFAULT 'left' CHECK (layout IN ('left', 'right', 'top', 'quad', 'tabs')),
   visibility TEXT NOT NULL DEFAULT 'public' CHECK (visibility IN ('public', 'unlisted', 'private')),
   forked_from_slug TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),

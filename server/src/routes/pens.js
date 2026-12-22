@@ -3,7 +3,7 @@ import { nanoid } from 'nanoid';
 import { requireAuth } from '../middleware/auth.js';
 import { getAllSettings } from '../services/settings.js';
 
-const VALID_LAYOUTS = new Set(['left', 'top', 'tabs']);
+const VALID_LAYOUTS = new Set(['left', 'right', 'top', 'quad', 'tabs']);
 const VALID_VISIBILITIES = new Set(['public', 'unlisted', 'private']);
 
 function formatPenRow(row) {

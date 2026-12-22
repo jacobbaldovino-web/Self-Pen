@@ -642,8 +642,10 @@ export default function AdminPage() {
                         value={settings.default_layout}
                         onChange={(e) => updateField('default_layout', e.target.value)}
                       >
-                        <option value="left">Left / Right Split</option>
-                        <option value="top">Top / Bottom Split</option>
+                        <option value="left">Editors Left / Preview Right</option>
+                        <option value="right">Preview Left / Editors Right</option>
+                        <option value="top">Top Row Code (CodePen style)</option>
+                        <option value="quad">4 Quadrants (JSFiddle style)</option>
                         <option value="tabs">Tabbed Editors</option>
                       </select>
                     </div>

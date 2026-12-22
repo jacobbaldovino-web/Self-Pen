@@ -21,10 +21,48 @@ export function initDatabase() {
   db.exec(schema);
 
   seedDefaultSettings(db);
+  migratePensLayoutConstraint(db);
   maybeSeedEnvAdmin(db);
   pruneExpiredSessions(db);
 
   return db;
+}
+
+function migratePensLayoutConstraint(db) {
+  const row = db
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'pens'")
+    .get();
+  if (!row || !row.sql || row.sql.includes("'quad'")) return;
+
+  db.exec(`
+    PRAGMA foreign_keys = OFF;
+    BEGIN TRANSACTION;
+    CREATE TABLE pens_new (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      slug TEXT NOT NULL UNIQUE,
+      user_id INTEGER NOT NULL,
+      title TEXT NOT NULL DEFAULT 'Untitled Pen',
+      description TEXT NOT NULL DEFAULT '',
+      html TEXT NOT NULL DEFAULT '',
+      css TEXT NOT NULL DEFAULT '',
+      js TEXT NOT NULL DEFAULT '',
+      layout TEXT NOT NULL DEFAULT 'left' CHECK (layout IN ('left', 'right', 'top', 'quad', 'tabs')),
+      visibility TEXT NOT NULL DEFAULT 'public' CHECK (visibility IN ('public', 'unlisted', 'private')),
+      forked_from_slug TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+    INSERT INTO pens_new (id, slug, user_id, title, description, html, css, js, layout, visibility, forked_from_slug, created_at, updated_at)
+    SELECT id, slug, user_id, title, description, html, css, js, layout, visibility, forked_from_slug, created_at, updated_at FROM pens;
+    DROP TABLE pens;
+    ALTER TABLE pens_new RENAME TO pens;
+    CREATE INDEX IF NOT EXISTS idx_pens_user_id ON pens(user_id);
+    CREATE INDEX IF NOT EXISTS idx_pens_visibility ON pens(visibility);
+    CREATE INDEX IF NOT EXISTS idx_pens_updated_at ON pens(updated_at DESC);
+    COMMIT;
+    PRAGMA foreign_keys = ON;
+  `);
 }
 
 export function hasAdminUser(db) {

@@ -213,7 +213,7 @@ export function saveSettings(db, patch = {}) {
   if (typeof patch.allow_guest_explore === 'boolean') {
     updates.allow_guest_explore = patch.allow_guest_explore;
   }
-  if (['left', 'top', 'tabs'].includes(patch.default_layout)) {
+  if (['left', 'right', 'top', 'quad', 'tabs'].includes(patch.default_layout)) {
     updates.default_layout = patch.default_layout;
   }
   if (typeof patch.auto_run === 'boolean') {

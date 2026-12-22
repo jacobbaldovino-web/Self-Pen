@@ -6,8 +6,10 @@ import {
   GitFork,
   Share2,
   Download,
-  Columns2,
-  Rows2,
+  PanelLeft,
+  PanelRight,
+  PanelTop,
+  LayoutGrid,
   Layers,
   Sparkles,
   RotateCcw,
@@ -22,6 +24,26 @@ import ShareModal from '../components/ShareModal.jsx';
 import ExportModal from '../components/ExportModal.jsx';
 import AiHintPopover from '../components/AiHintPopover.jsx';
 
+const VALID_LAYOUTS = new Set(['left', 'right', 'top', 'quad', 'tabs']);
+
+function readSavedLayout(fallback) {
+  try {
+    const saved = window.localStorage.getItem('selfpen_layout');
+    if (saved && VALID_LAYOUTS.has(saved)) return saved;
+  } catch {
+    // Ignore storage errors
+  }
+  return fallback || 'left';
+}
+
+function readSavedAutoSemicolon() {
+  try {
+    return window.localStorage.getItem('selfpen_auto_semicolon') === 'true';
+  } catch {
+    return false;
+  }
+}
+
 export default function EditorPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
@@ -32,11 +54,30 @@ export default function EditorPage() {
   const [html, setHtml] = useState(config?.starter_html || '');
   const [css, setCss] = useState(config?.starter_css || '');
   const [js, setJs] = useState(config?.starter_js || '');
-  const [layout, setLayout] = useState(config?.default_layout || 'left');
+  const [layout, setLayoutState] = useState(() => readSavedLayout(config?.default_layout));
+  const [autoSemicolon, setAutoSemicolonState] = useState(() => readSavedAutoSemicolon());
   const [activeTab, setActiveTab] = useState('html');
   const [autoRun, setAutoRun] = useState(config?.auto_run !== false);
   const [splitPct, setSplitPct] = useState(48);
   const [dragging, setDragging] = useState(false);
+
+  const setLayout = useCallback((nextLayout) => {
+    setLayoutState(nextLayout);
+    try {
+      window.localStorage.setItem('selfpen_layout', nextLayout);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const setAutoSemicolon = useCallback((enabled) => {
+    setAutoSemicolonState(enabled);
+    try {
+      window.localStorage.setItem('selfpen_auto_semicolon', String(enabled));
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
 
   const [logs, setLogs] = useState([]);
   const [consoleOpen, setConsoleOpen] = useState(false);
@@ -86,7 +127,7 @@ export default function EditorPage() {
       setHtml(sHtml);
       setCss(sCss);
       setJs(sJs);
-      setLayout(config?.default_layout || 'left');
+      setLayoutState(readSavedLayout(config?.default_layout));
       setAutoRun(config?.auto_run !== false);
       setLoadError('');
       setLoadingPen(false);
@@ -105,7 +146,7 @@ export default function EditorPage() {
         setHtml(p.html);
         setCss(p.css);
         setJs(p.js);
-        setLayout(p.layout || 'left');
+        setLayoutState(p.layout || readSavedLayout(config?.default_layout));
         executePreview(p.html, p.css, p.js);
       })
       .catch((err) => {
@@ -159,6 +200,9 @@ export default function EditorPage() {
       if (!rect) return;
       if (layout === 'top') {
         const pct = ((e.clientY - rect.top) / rect.height) * 100;
+        setSplitPct(Math.max(22, Math.min(78, pct)));
+      } else if (layout === 'right') {
+        const pct = ((rect.right - e.clientX) / rect.width) * 100;
         setSplitPct(Math.max(22, Math.min(78, pct)));
       } else {
         const pct = ((e.clientX - rect.left) / rect.width) * 100;
@@ -307,23 +351,44 @@ export default function EditorPage() {
               type="button"
               className={layout === 'left' ? 'active' : ''}
               onClick={() => setLayout('left')}
-              title="Left / Right split"
+              title="Editors left, preview right"
+              aria-label="Editors left, preview right"
             >
-              <Columns2 size={14} />
+              <PanelLeft size={14} />
+            </button>
+            <button
+              type="button"
+              className={layout === 'right' ? 'active' : ''}
+              onClick={() => setLayout('right')}
+              title="Preview left, editors right"
+              aria-label="Preview left, editors right"
+            >
+              <PanelRight size={14} />
             </button>
             <button
               type="button"
               className={layout === 'top' ? 'active' : ''}
               onClick={() => setLayout('top')}
-              title="Top / Bottom split"
+              title="Top row code (CodePen style)"
+              aria-label="Top row code"
             >
-              <Rows2 size={14} />
+              <PanelTop size={14} />
+            </button>
+            <button
+              type="button"
+              className={layout === 'quad' ? 'active' : ''}
+              onClick={() => setLayout('quad')}
+              title="4 quadrants (JSFiddle style)"
+              aria-label="4 quadrants"
+            >
+              <LayoutGrid size={14} />
             </button>
             <button
               type="button"
               className={layout === 'tabs' ? 'active' : ''}
               onClick={() => setLayout('tabs')}
               title="Tabbed editors"
+              aria-label="Tabbed editors"
             >
               <Layers size={14} />
             </button>
@@ -347,6 +412,28 @@ export default function EditorPage() {
               style={{ accentColor: 'var(--accent)' }}
             />
             Auto-run
+          </label>
+
+          <label
+            title="Automatically add missing semicolons in JS when pressing Enter"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              fontSize: 12.5,
+              color: 'var(--ink-muted)',
+              cursor: 'pointer',
+              padding: '0 4px',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={autoSemicolon}
+              onChange={(e) => setAutoSemicolon(e.target.checked)}
+              style={{ accentColor: 'var(--accent)' }}
+              id="toggle-auto-semicolon"
+            />
+            Auto ;
           </label>
 
           <button
@@ -403,108 +490,174 @@ export default function EditorPage() {
       </div>
 
       <main className={`workspace layout-${layout}`} ref={workspaceRef}>
-        <div className="editors-region" style={editorsStyle}>
-          {layout === 'tabs' ? (
-            <>
-              <div className="editor-tabs-bar" role="tablist">
-                {[
-                  { id: 'html', label: 'HTML' },
-                  { id: 'css', label: 'CSS' },
-                  { id: 'js', label: 'JS' },
-                ].map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === tab.id}
-                    className={`editor-tab-btn ${activeTab === tab.id ? 'active' : ''}`}
-                    onClick={() => setActiveTab(tab.id)}
-                  >
-                    <span className={`lang-dot lang-dot-${tab.id}`} />
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-              <CodePane
-                language={activeTab}
-                label={activeTab.toUpperCase()}
-                value={activeTab === 'html' ? html : activeTab === 'css' ? css : js}
-                onChange={activeTab === 'html' ? setHtml : activeTab === 'css' ? setCss : setJs}
-                onRun={() => executePreview()}
-                showHeader={false}
-              />
-            </>
-          ) : (
-            <>
-              <CodePane
-                language="html"
-                label="HTML"
-                value={html}
-                onChange={setHtml}
-                onRun={() => executePreview()}
-                onAskHint={aiAvailable ? setAiContext : undefined}
-              />
-              <CodePane
-                language="css"
-                label="CSS"
-                value={css}
-                onChange={setCss}
-                onRun={() => executePreview()}
-                onAskHint={aiAvailable ? setAiContext : undefined}
-              />
-              <CodePane
-                language="js"
-                label="JS"
-                value={js}
-                onChange={setJs}
-                onRun={() => executePreview()}
-                onAskHint={aiAvailable ? setAiContext : undefined}
-              />
-            </>
-          )}
-        </div>
-
-        <div
-          className={`splitter ${layout === 'top' ? 'splitter-horizontal' : 'splitter-vertical'} ${
-            dragging ? 'dragging' : ''
-          }`}
-          onMouseDown={() => setDragging(true)}
-          role="separator"
-          aria-orientation={layout === 'top' ? 'horizontal' : 'vertical'}
-        />
-
-        <div className="preview-region">
-          <div className="preview-header">
-            <span>Preview</span>
-            <button
-              type="button"
-              className="btn btn-sm btn-icon"
-              style={{ height: 22, width: 22 }}
-              onClick={() => executePreview()}
-              title="Reload preview"
-              aria-label="Reload preview"
-            >
-              <RotateCcw size={12} />
-            </button>
-          </div>
-          <div className="preview-iframe-wrap">
-            <iframe
-              key={runCounter}
-              title="Live Preview"
-              className="preview-iframe"
-              sandbox="allow-scripts allow-modals allow-forms allow-popups"
-              srcDoc={srcDoc}
+        {layout === 'quad' ? (
+          <>
+            <CodePane
+              language="html"
+              label="HTML"
+              value={html}
+              onChange={setHtml}
+              onRun={() => executePreview()}
+              onAskHint={aiAvailable ? setAiContext : undefined}
             />
-          </div>
-          <ConsolePanel
-            logs={logs}
-            isOpen={consoleOpen}
-            onToggle={() => setConsoleOpen((o) => !o)}
-            onClear={() => setLogs([])}
-            aiAvailable={aiAvailable}
-            onAskHint={setAiContext}
-          />
-        </div>
+            <CodePane
+              language="js"
+              label="JS"
+              value={js}
+              onChange={setJs}
+              onRun={() => executePreview()}
+              onAskHint={aiAvailable ? setAiContext : undefined}
+              autoSemicolon={autoSemicolon}
+            />
+            <CodePane
+              language="css"
+              label="CSS"
+              value={css}
+              onChange={setCss}
+              onRun={() => executePreview()}
+              onAskHint={aiAvailable ? setAiContext : undefined}
+            />
+            <div className="preview-region">
+              <div className="preview-header">
+                <span>Preview</span>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-icon"
+                  style={{ height: 22, width: 22 }}
+                  onClick={() => executePreview()}
+                  title="Reload preview"
+                  aria-label="Reload preview"
+                >
+                  <RotateCcw size={12} />
+                </button>
+              </div>
+              <div className="preview-iframe-wrap">
+                <iframe
+                  key={runCounter}
+                  title="Live Preview"
+                  className="preview-iframe"
+                  sandbox="allow-scripts allow-modals allow-forms allow-popups"
+                  srcDoc={srcDoc}
+                />
+              </div>
+              <ConsolePanel
+                logs={logs}
+                isOpen={consoleOpen}
+                onToggle={() => setConsoleOpen((o) => !o)}
+                onClear={() => setLogs([])}
+                aiAvailable={aiAvailable}
+                onAskHint={setAiContext}
+              />
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="editors-region" style={editorsStyle}>
+              {layout === 'tabs' ? (
+                <>
+                  <div className="editor-tabs-bar" role="tablist">
+                    {[
+                      { id: 'html', label: 'HTML' },
+                      { id: 'css', label: 'CSS' },
+                      { id: 'js', label: 'JS' },
+                    ].map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === tab.id}
+                        className={`editor-tab-btn ${activeTab === tab.id ? 'active' : ''}`}
+                        onClick={() => setActiveTab(tab.id)}
+                      >
+                        <span className={`lang-dot lang-dot-${tab.id}`} />
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                  <CodePane
+                    language={activeTab}
+                    label={activeTab.toUpperCase()}
+                    value={activeTab === 'html' ? html : activeTab === 'css' ? css : js}
+                    onChange={activeTab === 'html' ? setHtml : activeTab === 'css' ? setCss : setJs}
+                    onRun={() => executePreview()}
+                    showHeader={false}
+                    autoSemicolon={activeTab === 'js' ? autoSemicolon : false}
+                  />
+                </>
+              ) : (
+                <>
+                  <CodePane
+                    language="html"
+                    label="HTML"
+                    value={html}
+                    onChange={setHtml}
+                    onRun={() => executePreview()}
+                    onAskHint={aiAvailable ? setAiContext : undefined}
+                  />
+                  <CodePane
+                    language="css"
+                    label="CSS"
+                    value={css}
+                    onChange={setCss}
+                    onRun={() => executePreview()}
+                    onAskHint={aiAvailable ? setAiContext : undefined}
+                  />
+                  <CodePane
+                    language="js"
+                    label="JS"
+                    value={js}
+                    onChange={setJs}
+                    onRun={() => executePreview()}
+                    onAskHint={aiAvailable ? setAiContext : undefined}
+                    autoSemicolon={autoSemicolon}
+                  />
+                </>
+              )}
+            </div>
+
+            <div
+              className={`splitter ${layout === 'top' ? 'splitter-horizontal' : 'splitter-vertical'} ${
+                dragging ? 'dragging' : ''
+              }`}
+              onMouseDown={() => setDragging(true)}
+              role="separator"
+              aria-orientation={layout === 'top' ? 'horizontal' : 'vertical'}
+            />
+
+            <div className="preview-region">
+              <div className="preview-header">
+                <span>Preview</span>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-icon"
+                  style={{ height: 22, width: 22 }}
+                  onClick={() => executePreview()}
+                  title="Reload preview"
+                  aria-label="Reload preview"
+                >
+                  <RotateCcw size={12} />
+                </button>
+              </div>
+              <div className="preview-iframe-wrap">
+                <iframe
+                  key={runCounter}
+                  title="Live Preview"
+                  className="preview-iframe"
+                  sandbox="allow-scripts allow-modals allow-forms allow-popups"
+                  srcDoc={srcDoc}
+                />
+              </div>
+              <ConsolePanel
+                logs={logs}
+                isOpen={consoleOpen}
+                onToggle={() => setConsoleOpen((o) => !o)}
+                onClear={() => setLogs([])}
+                aiAvailable={aiAvailable}
+                onAskHint={setAiContext}
+              />
+            </div>
+          </>
+        )}
       </main>
 
       {shareOpen && (
