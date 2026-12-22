@@ -1,0 +1,37 @@
+:root {
+  --font-ui: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  --shadow-xs: 0 1px 2px rgba(46, 53, 59, 0.04);
+  --shadow-sm: 0 2px 8px rgba(46, 53, 59, 0.06);
+  --shadow-md: 0 10px 30px rgba(46, 53, 59, 0.1);
+
+  --navbar-height: 58px;
+
+  /* Neutral ink & status tokens */
+  --ink: #2e353b;
+  --ink-muted: #646d75;
+  --ink-subtle: #8b949c;
+
+  --warn: #b68a52;
+  --warn-wash: #faf2e6;
+  --error: #b96e6e;
+  --error-wash: #f9ebeb;
+  --ok: #5e8873;
+  --ok-wash: #e8f2ec;
+
+  /* Code syntax tokens (muted pastels) */
+  --syn-tag: #9c6872;
+  --syn-attr: #657c9c;
+  --syn-string: #628374;
+  --syn-keyword: #7e6e9b;
+  --syn-prop: #627b9d;
+  --syn-number: #b0815b;
+  --syn-comment: #98a0a8;
+  --syn-func: #5e7f76;
+}

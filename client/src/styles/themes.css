@@ -1,0 +1,62 @@
+/* Muted pastel theme presets */
+
+:root,
+[data-theme='sage-linen'] {
+  --bg: #f8f7f4;
+  --surface: #ffffff;
+  --surface-subtle: #f2f0eb;
+  --surface-hover: #ebe8e1;
+  --border: #e2dfd7;
+  --border-strong: #d0ccc2;
+  --accent-base: #6f8f83;
+}
+
+[data-theme='dusty-rose'] {
+  --bg: #faf6f4;
+  --surface: #ffffff;
+  --surface-subtle: #f4ecea;
+  --surface-hover: #ece2de;
+  --border: #e5d8d5;
+  --border-strong: #d4c3be;
+  --accent-base: #b57e87;
+}
+
+[data-theme='periwinkle-mist'] {
+  --bg: #f4f6fa;
+  --surface: #ffffff;
+  --surface-subtle: #ebeff6;
+  --surface-hover: #e1e7f1;
+  --border: #d8dfea;
+  --border-strong: #c5cedc;
+  --accent-base: #7288ad;
+}
+
+[data-theme='warm-peach'] {
+  --bg: #faf7f2;
+  --surface: #ffffff;
+  --surface-subtle: #f4eee4;
+  --surface-hover: #ece3d5;
+  --border: #e6dcd0;
+  --border-strong: #d5c7b7;
+  --accent-base: #c28c70;
+}
+
+[data-theme='lavender-slate'] {
+  --bg: #f7f6fa;
+  --surface: #ffffff;
+  --surface-subtle: #efedf4;
+  --surface-hover: #e5e2ed;
+  --border: #dedae6;
+  --border-strong: #cbc6d6;
+  --accent-base: #8a7fa4;
+}
+
+/* Derived accent shades (automatically follow custom accent override) */
+:root,
+[data-theme] {
+  --accent: var(--custom-accent, var(--accent-base));
+  --accent-hover: color-mix(in srgb, var(--accent) 85%, #1e2428);
+  --accent-ink: color-mix(in srgb, var(--accent) 72%, #1e2428);
+  --accent-wash: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  --accent-border: color-mix(in srgb, var(--accent) 36%, var(--border));
+}

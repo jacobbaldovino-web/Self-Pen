@@ -1,0 +1,537 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import {
+  Play,
+  Save,
+  GitFork,
+  Share2,
+  Download,
+  Columns2,
+  Rows2,
+  Layers,
+  Sparkles,
+  RotateCcw,
+  X,
+} from 'lucide-react';
+import { useApp } from '../context/AppContext.jsx';
+import { apiFetch } from '../utils/api.js';
+import { buildPreviewSrcDoc } from '../utils/previewBuilder.js';
+import CodePane from '../components/CodePane.jsx';
+import ConsolePanel from '../components/ConsolePanel.jsx';
+import ShareModal from '../components/ShareModal.jsx';
+import ExportModal from '../components/ExportModal.jsx';
+import AiHintPopover from '../components/AiHintPopover.jsx';
+
+export default function EditorPage() {
+  const { slug } = useParams();
+  const navigate = useNavigate();
+  const { config, user, showToast } = useApp();
+
+  const [penMeta, setPenMeta] = useState(null);
+  const [title, setTitle] = useState('Untitled Pen');
+  const [html, setHtml] = useState(config?.starter_html || '');
+  const [css, setCss] = useState(config?.starter_css || '');
+  const [js, setJs] = useState(config?.starter_js || '');
+  const [layout, setLayout] = useState(config?.default_layout || 'left');
+  const [activeTab, setActiveTab] = useState('html');
+  const [autoRun, setAutoRun] = useState(config?.auto_run !== false);
+  const [splitPct, setSplitPct] = useState(48);
+  const [dragging, setDragging] = useState(false);
+
+  const [logs, setLogs] = useState([]);
+  const [consoleOpen, setConsoleOpen] = useState(false);
+  const [runCounter, setRunCounter] = useState(1);
+  const [srcDoc, setSrcDoc] = useState('');
+  const [channelId, setChannelId] = useState('');
+
+  const [loadingPen, setLoadingPen] = useState(Boolean(slug));
+  const [loadError, setLoadError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [aiContext, setAiContext] = useState(null);
+  const [bannerDismissed, setBannerDismissed] = useState(false);
+
+  const workspaceRef = useRef(null);
+  const isOwner = Boolean(user && penMeta && (user.id === penMeta.user_id || user.role === 'admin'));
+  const aiAvailable = Boolean(config?.ai_enabled && (user || config?.ai_allow_guests));
+
+  const executePreview = useCallback(
+    (nextHtml = html, nextCss = css, nextJs = js) => {
+      const nextChannel = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      setChannelId(nextChannel);
+      setLogs([]);
+      setSrcDoc(
+        buildPreviewSrcDoc({
+          html: nextHtml,
+          css: nextCss,
+          js: nextJs,
+          channelId: nextChannel,
+        })
+      );
+      setRunCounter((c) => c + 1);
+    },
+    [html, css, js]
+  );
+
+  // Load existing pen or reset to starter template
+  useEffect(() => {
+    let cancelled = false;
+    if (!slug) {
+      setPenMeta(null);
+      setTitle('Untitled Pen');
+      const sHtml = config?.starter_html || '';
+      const sCss = config?.starter_css || '';
+      const sJs = config?.starter_js || '';
+      setHtml(sHtml);
+      setCss(sCss);
+      setJs(sJs);
+      setLayout(config?.default_layout || 'left');
+      setAutoRun(config?.auto_run !== false);
+      setLoadError('');
+      setLoadingPen(false);
+      executePreview(sHtml, sCss, sJs);
+      return;
+    }
+
+    setLoadingPen(true);
+    setLoadError('');
+    apiFetch(`/api/pens/${slug}`)
+      .then((data) => {
+        if (cancelled) return;
+        const p = data.pen;
+        setPenMeta(p);
+        setTitle(p.title);
+        setHtml(p.html);
+        setCss(p.css);
+        setJs(p.js);
+        setLayout(p.layout || 'left');
+        executePreview(p.html, p.css, p.js);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setLoadError(err.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingPen(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug]);
+
+  // Debounced auto-run
+  useEffect(() => {
+    if (!autoRun || loadingPen || loadError) return;
+    const timer = setTimeout(() => {
+      executePreview(html, css, js);
+    }, 380);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [html, css, js, autoRun]);
+
+  // Listen to sandboxed console messages
+  useEffect(() => {
+    const onMessage = (event) => {
+      const data = event.data;
+      if (!data || !data.__selfpen || data.channel !== channelId) return;
+      if (data.level === 'clear') {
+        setLogs([]);
+        return;
+      }
+      const text = Array.isArray(data.args) ? data.args.join(' ') : '';
+      setLogs((prev) => [...prev.slice(-199), { level: data.level, text, time: data.time || '' }]);
+      if (data.level === 'error') {
+        setConsoleOpen(true);
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [channelId]);
+
+  // Drag resizer
+  useEffect(() => {
+    if (!dragging) return;
+    const onMove = (e) => {
+      const rect = workspaceRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      if (layout === 'top') {
+        const pct = ((e.clientY - rect.top) / rect.height) * 100;
+        setSplitPct(Math.max(22, Math.min(78, pct)));
+      } else {
+        const pct = ((e.clientX - rect.left) / rect.width) * 100;
+        setSplitPct(Math.max(22, Math.min(78, pct)));
+      }
+    };
+    const onUp = () => setDragging(false);
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+  }, [dragging, layout]);
+
+  const handleSave = async () => {
+    if (!user) {
+      showToast('Sign in to save your pen');
+      navigate('/auth');
+      return;
+    }
+    setSaving(true);
+    try {
+      if (penMeta?.slug && isOwner) {
+        const data = await apiFetch(`/api/pens/${penMeta.slug}`, {
+          method: 'PUT',
+          body: { title, html, css, js, layout, visibility: penMeta.visibility },
+        });
+        setPenMeta(data.pen);
+        showToast('Saved changes');
+      } else {
+        const data = await apiFetch('/api/pens', {
+          method: 'POST',
+          body: { title, html, css, js, layout, visibility: 'public' },
+        });
+        setPenMeta(data.pen);
+        showToast('Pen saved');
+        navigate(`/p/${data.pen.slug}`, { replace: true });
+      }
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleFork = async () => {
+    if (!user) {
+      showToast('Sign in to fork this pen');
+      navigate('/auth');
+      return;
+    }
+    if (!penMeta?.slug) return;
+    setSaving(true);
+    try {
+      const data = await apiFetch(`/api/pens/${penMeta.slug}/fork`, {
+        method: 'POST',
+        body: { html, css, js, layout },
+      });
+      setPenMeta(data.pen);
+      setTitle(data.pen.title);
+      showToast('Forked to your pens');
+      navigate(`/p/${data.pen.slug}`);
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleVisibilityChange = async (visibility) => {
+    if (!penMeta?.slug || !isOwner) return;
+    try {
+      const data = await apiFetch(`/api/pens/${penMeta.slug}`, {
+        method: 'PUT',
+        body: { visibility },
+      });
+      setPenMeta(data.pen);
+      showToast(`Visibility set to ${visibility}`);
+    } catch (err) {
+      showToast(err.message);
+    }
+  };
+
+  const editorsStyle = useMemo(() => {
+    if (layout === 'top') return { height: `${splitPct}%`, width: '100%' };
+    return { width: `${splitPct}%`, height: '100%' };
+  }, [layout, splitPct]);
+
+  if (loadError) {
+    return (
+      <div className="center-page">
+        <div className="card center-card" style={{ textAlign: 'center' }}>
+          <h2 style={{ marginTop: 0 }}>Unable to open pen</h2>
+          <p style={{ color: 'var(--ink-muted)' }}>{loadError}</p>
+          <button type="button" className="btn btn-primary" onClick={() => navigate('/')}>
+            Create New Pen
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      {config?.welcome_message && !bannerDismissed && !slug && (
+        <div className="welcome-banner">
+          <span>{config.welcome_message}</span>
+          <button
+            type="button"
+            className="btn btn-sm btn-icon"
+            style={{ height: 22, width: 22, background: 'transparent', border: 'none' }}
+            onClick={() => setBannerDismissed(true)}
+            aria-label="Dismiss welcome message"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
+      <div className="editor-toolbar">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+          <input
+            className="pen-title-input"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            aria-label="Pen title"
+            placeholder="Untitled Pen"
+            id="pen-title-input"
+          />
+          {penMeta?.author && (
+            <span className="badge" title="Pen author">
+              by {penMeta.author}
+            </span>
+          )}
+          {penMeta?.visibility && (
+            <span className={`badge ${penMeta.visibility === 'private' ? 'badge-warn' : 'badge-accent'}`}>
+              {penMeta.visibility}
+            </span>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div className="segmented" role="group" aria-label="Editor layout">
+            <button
+              type="button"
+              className={layout === 'left' ? 'active' : ''}
+              onClick={() => setLayout('left')}
+              title="Left / Right split"
+            >
+              <Columns2 size={14} />
+            </button>
+            <button
+              type="button"
+              className={layout === 'top' ? 'active' : ''}
+              onClick={() => setLayout('top')}
+              title="Top / Bottom split"
+            >
+              <Rows2 size={14} />
+            </button>
+            <button
+              type="button"
+              className={layout === 'tabs' ? 'active' : ''}
+              onClick={() => setLayout('tabs')}
+              title="Tabbed editors"
+            >
+              <Layers size={14} />
+            </button>
+          </div>
+
+          <label
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              fontSize: 12.5,
+              color: 'var(--ink-muted)',
+              cursor: 'pointer',
+              padding: '0 4px',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={autoRun}
+              onChange={(e) => setAutoRun(e.target.checked)}
+              style={{ accentColor: 'var(--accent)' }}
+            />
+            Auto-run
+          </label>
+
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => executePreview()}
+            id="btn-run"
+            title="Run preview (Ctrl/Cmd + Enter)"
+          >
+            <Play size={13} fill="currentColor" />
+            Run
+          </button>
+
+          {aiAvailable && (
+            <button
+              type="button"
+              className="btn btn-soft btn-sm"
+              onClick={() => setAiContext({ language: activeTab, error: '' })}
+              id="btn-ai-hint"
+            >
+              <Sparkles size={13} />
+              Hint
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={saving}
+            onClick={handleSave}
+            id="btn-save"
+          >
+            <Save size={13} />
+            {saving ? 'Saving...' : penMeta && !isOwner ? 'Save copy' : 'Save'}
+          </button>
+
+          {penMeta && (
+            <button type="button" className="btn btn-sm" disabled={saving} onClick={handleFork} id="btn-fork">
+              <GitFork size={13} />
+              Fork
+            </button>
+          )}
+
+          <button type="button" className="btn btn-sm" onClick={() => setShareOpen(true)} id="btn-share">
+            <Share2 size={13} />
+            Share
+          </button>
+
+          <button type="button" className="btn btn-sm" onClick={() => setExportOpen(true)} id="btn-export">
+            <Download size={13} />
+            Export
+          </button>
+        </div>
+      </div>
+
+      <main className={`workspace layout-${layout}`} ref={workspaceRef}>
+        <div className="editors-region" style={editorsStyle}>
+          {layout === 'tabs' ? (
+            <>
+              <div className="editor-tabs-bar" role="tablist">
+                {[
+                  { id: 'html', label: 'HTML' },
+                  { id: 'css', label: 'CSS' },
+                  { id: 'js', label: 'JS' },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === tab.id}
+                    className={`editor-tab-btn ${activeTab === tab.id ? 'active' : ''}`}
+                    onClick={() => setActiveTab(tab.id)}
+                  >
+                    <span className={`lang-dot lang-dot-${tab.id}`} />
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+              <CodePane
+                language={activeTab}
+                label={activeTab.toUpperCase()}
+                value={activeTab === 'html' ? html : activeTab === 'css' ? css : js}
+                onChange={activeTab === 'html' ? setHtml : activeTab === 'css' ? setCss : setJs}
+                onRun={() => executePreview()}
+                showHeader={false}
+              />
+            </>
+          ) : (
+            <>
+              <CodePane
+                language="html"
+                label="HTML"
+                value={html}
+                onChange={setHtml}
+                onRun={() => executePreview()}
+                onAskHint={aiAvailable ? setAiContext : undefined}
+              />
+              <CodePane
+                language="css"
+                label="CSS"
+                value={css}
+                onChange={setCss}
+                onRun={() => executePreview()}
+                onAskHint={aiAvailable ? setAiContext : undefined}
+              />
+              <CodePane
+                language="js"
+                label="JS"
+                value={js}
+                onChange={setJs}
+                onRun={() => executePreview()}
+                onAskHint={aiAvailable ? setAiContext : undefined}
+              />
+            </>
+          )}
+        </div>
+
+        <div
+          className={`splitter ${layout === 'top' ? 'splitter-horizontal' : 'splitter-vertical'} ${
+            dragging ? 'dragging' : ''
+          }`}
+          onMouseDown={() => setDragging(true)}
+          role="separator"
+          aria-orientation={layout === 'top' ? 'horizontal' : 'vertical'}
+        />
+
+        <div className="preview-region">
+          <div className="preview-header">
+            <span>Preview</span>
+            <button
+              type="button"
+              className="btn btn-sm btn-icon"
+              style={{ height: 22, width: 22 }}
+              onClick={() => executePreview()}
+              title="Reload preview"
+              aria-label="Reload preview"
+            >
+              <RotateCcw size={12} />
+            </button>
+          </div>
+          <div className="preview-iframe-wrap">
+            <iframe
+              key={runCounter}
+              title="Live Preview"
+              className="preview-iframe"
+              sandbox="allow-scripts allow-modals allow-forms allow-popups"
+              srcDoc={srcDoc}
+            />
+          </div>
+          <ConsolePanel
+            logs={logs}
+            isOpen={consoleOpen}
+            onToggle={() => setConsoleOpen((o) => !o)}
+            onClear={() => setLogs([])}
+            aiAvailable={aiAvailable}
+            onAskHint={setAiContext}
+          />
+        </div>
+      </main>
+
+      {shareOpen && (
+        <ShareModal
+          pen={penMeta}
+          onClose={() => setShareOpen(false)}
+          onVisibilityChange={isOwner ? handleVisibilityChange : null}
+        />
+      )}
+
+      {exportOpen && (
+        <ExportModal
+          title={title}
+          html={html}
+          css={css}
+          js={js}
+          onClose={() => setExportOpen(false)}
+        />
+      )}
+
+      {aiContext && (
+        <AiHintPopover
+          context={aiContext}
+          codeByLang={{ html, css, js }}
+          onClose={() => setAiContext(null)}
+        />
+      )}
+    </>
+  );
+}
