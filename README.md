@@ -21,7 +21,7 @@ A self-hosted, easy-to-install web development testing environment inspired by J
 ## Quick Start with Docker Compose
 
 ```bash
-git clone <your-repo-url> self-pen
+git clone https://github.com/jacobbaldovino-web/Self-Pen self-pen
 cd self-pen
 docker compose up -d
 ```
