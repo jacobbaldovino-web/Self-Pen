@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext.jsx';
 import { apiFetch } from '../utils/api.js';
+import ConfirmModal from '../components/ConfirmModal.jsx';
 
 const TABS = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -40,6 +41,10 @@ export default function AdminPage() {
   const [newEmail, setNewEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newRole, setNewRole] = useState('user');
+
+  // Delete user confirmation
+  const [deleteUserTarget, setDeleteUserTarget] = useState(null);
+  const [deleteUserBusy, setDeleteUserBusy] = useState(false);
 
   // Create invite form
   const [inviteLabel, setInviteLabel] = useState('');
@@ -168,14 +173,18 @@ export default function AdminPage() {
     }
   };
 
-  const handleDeleteUser = async (id, uname) => {
-    if (!window.confirm(`Delete user "${uname}" and all their pens?`)) return;
+  const confirmDeleteUser = async () => {
+    if (!deleteUserTarget) return;
+    setDeleteUserBusy(true);
     try {
-      await apiFetch(`/api/admin/users/${id}`, { method: 'DELETE' });
-      setUsersList((prev) => prev.filter((u) => u.id !== id));
+      await apiFetch(`/api/admin/users/${deleteUserTarget.id}`, { method: 'DELETE' });
+      setUsersList((prev) => prev.filter((u) => u.id !== deleteUserTarget.id));
+      setDeleteUserTarget(null);
       showToast('User deleted');
     } catch (err) {
       showToast(err.message);
+    } finally {
+      setDeleteUserBusy(false);
     }
   };
 
@@ -368,7 +377,7 @@ export default function AdminPage() {
                                   <button
                                     type="button"
                                     className="btn btn-sm btn-danger"
-                                    onClick={() => handleDeleteUser(u.id, u.username)}
+                                    onClick={() => setDeleteUserTarget({ id: u.id, username: u.username })}
                                   >
                                     <Trash2 size={13} />
                                   </button>
@@ -842,6 +851,18 @@ export default function AdminPage() {
           </>
         )}
       </section>
+
+      {deleteUserTarget && (
+        <ConfirmModal
+          title="Delete user?"
+          message={`Permanently delete "${deleteUserTarget.username}" and all of their saved pens?`}
+          confirmLabel="Delete user"
+          danger
+          busy={deleteUserBusy}
+          onConfirm={confirmDeleteUser}
+          onCancel={() => setDeleteUserTarget(null)}
+        />
+      )}
     </div>
   );
 }

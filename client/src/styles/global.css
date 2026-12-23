@@ -115,6 +115,17 @@ select {
   border-color: var(--error);
 }
 
+.btn-danger-solid {
+  background: var(--error);
+  border-color: var(--error);
+  color: #ffffff;
+}
+
+.btn-danger-solid:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--error) 86%, #1e2428);
+  border-color: color-mix(in srgb, var(--error) 86%, #1e2428);
+}
+
 .btn-sm {
   height: 28px;
   padding: 0 9px;
@@ -374,12 +385,11 @@ select {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 8px 14px;
+  gap: 8px;
+  padding: 5px 12px;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
-  flex-wrap: wrap;
 }
 
 .pen-title-input {
@@ -535,17 +545,17 @@ select {
 }
 
 .code-pane-header {
-  height: 32px;
+  height: 26px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 12px;
+  padding: 0 10px;
   background: var(--surface-subtle);
   border-bottom: 1px solid var(--border);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   color: var(--ink-muted);
 }
 
@@ -674,6 +684,47 @@ select {
   margin-top: 1px;
 }
 
+.dropdown-section-label {
+  padding: 4px 10px 2px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-subtle);
+}
+
+.dropdown-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 2px;
+}
+
+.dropdown-item-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+  transition: background 120ms ease;
+}
+
+.dropdown-item-btn:hover:not(:disabled) {
+  background: var(--surface-subtle);
+}
+
+.dropdown-item-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .lang-dot {
   width: 8px;
   height: 8px;
@@ -729,17 +780,17 @@ select {
 }
 
 .preview-header {
-  height: 32px;
+  height: 26px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 12px;
+  padding: 0 10px;
   background: var(--surface-subtle);
   border-bottom: 1px solid var(--border);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   color: var(--ink-muted);
 }
 
@@ -770,14 +821,14 @@ select {
 }
 
 .console-header {
-  height: 32px;
+  height: 28px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 12px;
+  padding: 0 10px;
   background: var(--surface-subtle);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   color: var(--ink-muted);
   cursor: pointer;

@@ -13,8 +13,7 @@ import {
   Layers,
   Sparkles,
   RotateCcw,
-  SlidersHorizontal,
-  ChevronDown,
+  Menu,
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext.jsx';
@@ -367,70 +366,118 @@ export default function EditorPage() {
           )}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <div className="segmented" role="group" aria-label="Editor layout">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm btn-icon"
+            onClick={() => executePreview()}
+            id="btn-run"
+            title="Run preview (Ctrl/Cmd + Enter)"
+            aria-label="Run preview"
+          >
+            <Play size={13} fill="currentColor" />
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-sm btn-icon"
+            disabled={saving}
+            onClick={handleSave}
+            id="btn-save"
+            title={saving ? 'Saving...' : penMeta && !isOwner ? 'Save copy' : 'Save'}
+            aria-label={saving ? 'Saving...' : penMeta && !isOwner ? 'Save copy' : 'Save'}
+          >
+            <Save size={14} />
+          </button>
+
+          {aiAvailable && (
             <button
               type="button"
-              className={layout === 'left' ? 'active' : ''}
-              onClick={() => setLayout('left')}
-              title="Editors left, preview right"
-              aria-label="Editors left, preview right"
+              className="btn btn-soft btn-sm btn-icon"
+              onClick={() => setAiContext({ language: activeTab, error: '' })}
+              id="btn-ai-hint"
+              title="Syntax Hint"
+              aria-label="Syntax Hint"
             >
-              <PanelLeft size={14} />
+              <Sparkles size={14} />
             </button>
-            <button
-              type="button"
-              className={layout === 'right' ? 'active' : ''}
-              onClick={() => setLayout('right')}
-              title="Preview left, editors right"
-              aria-label="Preview left, editors right"
-            >
-              <PanelRight size={14} />
-            </button>
-            <button
-              type="button"
-              className={layout === 'top' ? 'active' : ''}
-              onClick={() => setLayout('top')}
-              title="Top row code (CodePen style)"
-              aria-label="Top row code"
-            >
-              <PanelTop size={14} />
-            </button>
-            <button
-              type="button"
-              className={layout === 'quad' ? 'active' : ''}
-              onClick={() => setLayout('quad')}
-              title="4 quadrants (JSFiddle style)"
-              aria-label="4 quadrants"
-            >
-              <LayoutGrid size={14} />
-            </button>
-            <button
-              type="button"
-              className={layout === 'tabs' ? 'active' : ''}
-              onClick={() => setLayout('tabs')}
-              title="Tabbed editors"
-              aria-label="Tabbed editors"
-            >
-              <Layers size={14} />
-            </button>
-          </div>
+          )}
 
           <div className="dropdown" ref={optionsRef}>
             <button
               type="button"
-              className={`btn btn-sm ${optionsOpen ? 'btn-soft' : ''}`}
+              className={`btn btn-sm btn-icon ${optionsOpen ? 'btn-soft' : ''}`}
               onClick={() => setOptionsOpen((open) => !open)}
               aria-haspopup="menu"
               aria-expanded={optionsOpen}
+              aria-label="Editor menu"
+              title="Menu"
               id="btn-editor-options"
             >
-              <SlidersHorizontal size={13} />
-              Options
-              <ChevronDown size={13} />
+              <Menu size={15} />
             </button>
+
             {optionsOpen && (
-              <div className="dropdown-menu" role="menu">
+              <div className="dropdown-menu" style={{ minWidth: 236 }} role="menu">
+                <div className="dropdown-section-label">Layout</div>
+                <div style={{ padding: '2px 8px 6px' }}>
+                  <div className="segmented" style={{ width: '100%' }} role="group" aria-label="Editor layout">
+                    <button
+                      type="button"
+                      style={{ flex: 1, justifyContent: 'center' }}
+                      className={layout === 'left' ? 'active' : ''}
+                      onClick={() => setLayout('left')}
+                      title="Editors left, preview right"
+                      aria-label="Editors left, preview right"
+                    >
+                      <PanelLeft size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      style={{ flex: 1, justifyContent: 'center' }}
+                      className={layout === 'right' ? 'active' : ''}
+                      onClick={() => setLayout('right')}
+                      title="Preview left, editors right"
+                      aria-label="Preview left, editors right"
+                    >
+                      <PanelRight size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      style={{ flex: 1, justifyContent: 'center' }}
+                      className={layout === 'top' ? 'active' : ''}
+                      onClick={() => setLayout('top')}
+                      title="Top row code (CodePen style)"
+                      aria-label="Top row code"
+                    >
+                      <PanelTop size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      style={{ flex: 1, justifyContent: 'center' }}
+                      className={layout === 'quad' ? 'active' : ''}
+                      onClick={() => setLayout('quad')}
+                      title="4 quadrants (JSFiddle style)"
+                      aria-label="4 quadrants"
+                    >
+                      <LayoutGrid size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      style={{ flex: 1, justifyContent: 'center' }}
+                      className={layout === 'tabs' ? 'active' : ''}
+                      onClick={() => setLayout('tabs')}
+                      title="Tabbed editors"
+                      aria-label="Tabbed editors"
+                    >
+                      <Layers size={14} />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="dropdown-divider" />
+                <div className="dropdown-section-label">Editor</div>
+
                 <label className="dropdown-item-toggle">
                   <span>
                     Auto-run preview
@@ -443,6 +490,7 @@ export default function EditorPage() {
                     id="toggle-auto-run"
                   />
                 </label>
+
                 <label className="dropdown-item-toggle">
                   <span>
                     Auto semicolons (JS)
@@ -455,60 +503,54 @@ export default function EditorPage() {
                     id="toggle-auto-semicolon"
                   />
                 </label>
+
+                <div className="dropdown-divider" />
+                <div className="dropdown-section-label">Pen</div>
+
+                {penMeta && (
+                  <button
+                    type="button"
+                    className="dropdown-item-btn"
+                    disabled={saving}
+                    id="btn-fork"
+                    onClick={() => {
+                      setOptionsOpen(false);
+                      handleFork();
+                    }}
+                  >
+                    <GitFork size={14} />
+                    Fork pen
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  className="dropdown-item-btn"
+                  id="btn-share"
+                  onClick={() => {
+                    setOptionsOpen(false);
+                    setShareOpen(true);
+                  }}
+                >
+                  <Share2 size={14} />
+                  Share
+                </button>
+
+                <button
+                  type="button"
+                  className="dropdown-item-btn"
+                  id="btn-export"
+                  onClick={() => {
+                    setOptionsOpen(false);
+                    setExportOpen(true);
+                  }}
+                >
+                  <Download size={14} />
+                  Export
+                </button>
               </div>
             )}
           </div>
-
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={() => executePreview()}
-            id="btn-run"
-            title="Run preview (Ctrl/Cmd + Enter)"
-          >
-            <Play size={13} fill="currentColor" />
-            Run
-          </button>
-
-          {aiAvailable && (
-            <button
-              type="button"
-              className="btn btn-soft btn-sm"
-              onClick={() => setAiContext({ language: activeTab, error: '' })}
-              id="btn-ai-hint"
-            >
-              <Sparkles size={13} />
-              Hint
-            </button>
-          )}
-
-          <button
-            type="button"
-            className="btn btn-sm"
-            disabled={saving}
-            onClick={handleSave}
-            id="btn-save"
-          >
-            <Save size={13} />
-            {saving ? 'Saving...' : penMeta && !isOwner ? 'Save copy' : 'Save'}
-          </button>
-
-          {penMeta && (
-            <button type="button" className="btn btn-sm" disabled={saving} onClick={handleFork} id="btn-fork">
-              <GitFork size={13} />
-              Fork
-            </button>
-          )}
-
-          <button type="button" className="btn btn-sm" onClick={() => setShareOpen(true)} id="btn-share">
-            <Share2 size={13} />
-            Share
-          </button>
-
-          <button type="button" className="btn btn-sm" onClick={() => setExportOpen(true)} id="btn-export">
-            <Download size={13} />
-            Export
-          </button>
         </div>
       </div>
 

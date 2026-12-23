@@ -5,6 +5,7 @@ import { apiFetch } from '../utils/api.js';
 import { useApp } from '../context/AppContext.jsx';
 import ShareModal from '../components/ShareModal.jsx';
 import ExportModal from '../components/ExportModal.jsx';
+import ConfirmModal from '../components/ConfirmModal.jsx';
 
 export default function MyPensPage() {
   const { showToast } = useApp();
@@ -21,6 +22,8 @@ export default function MyPensPage() {
   // Modals
   const [sharePen, setSharePen] = useState(null);
   const [exportPen, setExportPen] = useState(null);
+  const [deletePen, setDeletePen] = useState(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   const load = (vis = visibility, q = query) => {
     setLoading(true);
@@ -86,14 +89,18 @@ export default function MyPensPage() {
     }
   };
 
-  const handleDelete = async (slug) => {
-    if (!window.confirm('Delete this pen permanently?')) return;
+  const confirmDelete = async () => {
+    if (!deletePen) return;
+    setDeleteBusy(true);
     try {
-      await apiFetch(`/api/pens/${slug}`, { method: 'DELETE' });
-      setPens((prev) => prev.filter((p) => p.slug !== slug));
+      await apiFetch(`/api/pens/${deletePen.slug}`, { method: 'DELETE' });
+      setPens((prev) => prev.filter((p) => p.slug !== deletePen.slug));
+      setDeletePen(null);
       showToast('Pen deleted');
     } catch (err) {
       showToast(err.message);
+    } finally {
+      setDeleteBusy(false);
     }
   };
 
@@ -249,7 +256,7 @@ export default function MyPensPage() {
                         <button
                           type="button"
                           className="btn btn-sm btn-danger btn-icon"
-                          onClick={() => handleDelete(pen.slug)}
+                          onClick={() => setDeletePen(pen)}
                           title="Delete pen"
                           aria-label={`Delete ${pen.title}`}
                         >
@@ -280,6 +287,18 @@ export default function MyPensPage() {
           css={exportPen.css}
           js={exportPen.js}
           onClose={() => setExportPen(null)}
+        />
+      )}
+
+      {deletePen && (
+        <ConfirmModal
+          title="Delete pen?"
+          message={`Permanently delete "${deletePen.title}"? This action cannot be undone.`}
+          confirmLabel="Delete"
+          danger
+          busy={deleteBusy}
+          onConfirm={confirmDelete}
+          onCancel={() => setDeletePen(null)}
         />
       )}
     </div>

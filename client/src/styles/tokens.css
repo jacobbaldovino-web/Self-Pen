@@ -11,7 +11,7 @@
   --shadow-sm: 0 2px 8px rgba(46, 53, 59, 0.06);
   --shadow-md: 0 10px 30px rgba(46, 53, 59, 0.1);
 
-  --navbar-height: 58px;
+  --navbar-height: 48px;
 
   /* Neutral ink & status tokens */
   --ink: #2e353b;
