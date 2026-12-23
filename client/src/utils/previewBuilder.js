@@ -1,10 +1,47 @@
+function escapeAttr(url) {
+  return String(url)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function isSafeHttpUrl(url) {
+  try {
+    const parsed = new URL(String(url).trim());
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+export function buildExternalTags(externalCss = [], externalJs = []) {
+  const cssTags = (Array.isArray(externalCss) ? externalCss : [])
+    .filter(isSafeHttpUrl)
+    .map((url) => `<link rel="stylesheet" href="${escapeAttr(url.trim())}" />`)
+    .join('\n');
+  const jsTags = (Array.isArray(externalJs) ? externalJs : [])
+    .filter(isSafeHttpUrl)
+    .map((url) => `<script src="${escapeAttr(url.trim())}"><\/script>`)
+    .join('\n');
+  return { cssTags, jsTags };
+}
+
 /**
  * Builds the sandboxed iframe HTML document with a safe postMessage console bridge.
  * Never grants allow-same-origin, so user scripts stay strictly isolated.
  */
-export function buildPreviewSrcDoc({ html = '', css = '', js = '', channelId = '' }) {
+export function buildPreviewSrcDoc({
+  html = '',
+  css = '',
+  js = '',
+  channelId = '',
+  externalCss = [],
+  externalJs = [],
+}) {
   const safeChannel = JSON.stringify(String(channelId));
   const safeJs = js.replace(/<\/script/gi, '<\\/script');
+  const { cssTags, jsTags } = buildExternalTags(externalCss, externalJs);
 
   const bridgeScript = `
 <script>
@@ -60,11 +97,13 @@ export function buildPreviewSrcDoc({ html = '', css = '', js = '', channelId = '
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+${cssTags}
 <style>${css}</style>
 ${bridgeScript}
 </head>
 <body>
 ${html}
+${jsTags}
 <script>
 ${safeJs}
 <\/script>
@@ -72,22 +111,30 @@ ${safeJs}
 </html>`;
 }
 
-export function buildStandaloneHtml({ title = 'Self-Pen Export', html = '', css = '', js = '' }) {
+export function buildStandaloneHtml({
+  title = 'Self-Pen Export',
+  html = '',
+  css = '',
+  js = '',
+  externalCss = [],
+  externalJs = [],
+}) {
   const safeTitle = String(title).replace(/[<>]/g, '');
   const safeJs = js.replace(/<\/script/gi, '<\\/script');
+  const { cssTags, jsTags } = buildExternalTags(externalCss, externalJs);
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${safeTitle}</title>
-  <style>
+${cssTags ? `  ${cssTags.replace(/\n/g, '\n  ')}\n` : ''}  <style>
 ${css}
   </style>
 </head>
 <body>
 ${html}
-  <script>
+${jsTags ? `  ${jsTags.replace(/\n/g, '\n  ')}\n` : ''}  <script>
 ${safeJs}
   <\/script>
 </body>

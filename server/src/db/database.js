@@ -22,10 +22,22 @@ export function initDatabase() {
 
   seedDefaultSettings(db);
   migratePensLayoutConstraint(db);
+  migratePensExternalResources(db);
   maybeSeedEnvAdmin(db);
   pruneExpiredSessions(db);
 
   return db;
+}
+
+function migratePensExternalResources(db) {
+  const cols = db.prepare("PRAGMA table_info('pens')").all();
+  const names = new Set(cols.map((c) => c.name));
+  if (!names.has('external_css')) {
+    db.exec("ALTER TABLE pens ADD COLUMN external_css TEXT NOT NULL DEFAULT '[]'");
+  }
+  if (!names.has('external_js')) {
+    db.exec("ALTER TABLE pens ADD COLUMN external_js TEXT NOT NULL DEFAULT '[]'");
+  }
 }
 
 function migratePensLayoutConstraint(db) {
@@ -48,6 +60,8 @@ function migratePensLayoutConstraint(db) {
       js TEXT NOT NULL DEFAULT '',
       layout TEXT NOT NULL DEFAULT 'left' CHECK (layout IN ('left', 'right', 'top', 'quad', 'tabs')),
       visibility TEXT NOT NULL DEFAULT 'public' CHECK (visibility IN ('public', 'unlisted', 'private')),
+      external_css TEXT NOT NULL DEFAULT '[]',
+      external_js TEXT NOT NULL DEFAULT '[]',
       forked_from_slug TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),

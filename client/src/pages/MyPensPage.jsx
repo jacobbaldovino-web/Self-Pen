@@ -286,6 +286,8 @@ export default function MyPensPage() {
           html={exportPen.html}
           css={exportPen.css}
           js={exportPen.js}
+          externalCss={exportPen.external_css || []}
+          externalJs={exportPen.external_js || []}
           onClose={() => setExportPen(null)}
         />
       )}

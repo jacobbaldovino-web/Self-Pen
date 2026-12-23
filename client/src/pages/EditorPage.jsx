@@ -14,15 +14,19 @@ import {
   Sparkles,
   RotateCcw,
   Menu,
+  Package,
+  Wand2,
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext.jsx';
 import { apiFetch } from '../utils/api.js';
 import { buildPreviewSrcDoc } from '../utils/previewBuilder.js';
+import { formatAllCode, formatCode } from '../utils/formatCode.js';
 import CodePane from '../components/CodePane.jsx';
 import ConsolePanel from '../components/ConsolePanel.jsx';
 import ShareModal from '../components/ShareModal.jsx';
 import ExportModal from '../components/ExportModal.jsx';
+import ResourcesModal from '../components/ResourcesModal.jsx';
 import AiHintPopover from '../components/AiHintPopover.jsx';
 
 const VALID_LAYOUTS = new Set(['left', 'right', 'top', 'quad', 'tabs']);
@@ -45,6 +49,28 @@ function readSavedAutoSemicolon() {
   }
 }
 
+function readSavedWordWrap() {
+  try {
+    return window.localStorage.getItem('selfpen_word_wrap') === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function readSavedFontSize() {
+  try {
+    const n = Number(window.localStorage.getItem('selfpen_font_size'));
+    if (Number.isFinite(n) && n >= 11 && n <= 20) return n;
+  } catch {
+    // Ignore storage errors
+  }
+  return 13;
+}
+
+function makeSnapshot({ title, html, css, js, externalCss, externalJs }) {
+  return JSON.stringify({ title, html, css, js, externalCss, externalJs });
+}
+
 export default function EditorPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
@@ -55,8 +81,12 @@ export default function EditorPage() {
   const [html, setHtml] = useState(config?.starter_html || '');
   const [css, setCss] = useState(config?.starter_css || '');
   const [js, setJs] = useState(config?.starter_js || '');
+  const [externalCss, setExternalCss] = useState([]);
+  const [externalJs, setExternalJs] = useState([]);
   const [layout, setLayoutState] = useState(() => readSavedLayout(config?.default_layout));
   const [autoSemicolon, setAutoSemicolonState] = useState(() => readSavedAutoSemicolon());
+  const [wordWrap, setWordWrapState] = useState(() => readSavedWordWrap());
+  const [fontSize, setFontSizeState] = useState(() => readSavedFontSize());
   const [activeTab, setActiveTab] = useState('html');
   const [autoRun, setAutoRun] = useState(config?.auto_run !== false);
   const [splitPct, setSplitPct] = useState(48);
@@ -80,6 +110,25 @@ export default function EditorPage() {
     }
   }, []);
 
+  const setWordWrap = useCallback((enabled) => {
+    setWordWrapState(enabled);
+    try {
+      window.localStorage.setItem('selfpen_word_wrap', String(enabled));
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const setFontSize = useCallback((nextSize) => {
+    const clamped = Math.max(11, Math.min(20, nextSize));
+    setFontSizeState(clamped);
+    try {
+      window.localStorage.setItem('selfpen_font_size', String(clamped));
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
   const [logs, setLogs] = useState([]);
   const [consoleOpen, setConsoleOpen] = useState(false);
   const [runCounter, setRunCounter] = useState(1);
@@ -89,16 +138,35 @@ export default function EditorPage() {
   const [loadingPen, setLoadingPen] = useState(Boolean(slug));
   const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [formatting, setFormatting] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [resourcesOpen, setResourcesOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [aiContext, setAiContext] = useState(null);
   const [bannerDismissed, setBannerDismissed] = useState(false);
+  const [savedSnapshot, setSavedSnapshot] = useState('');
 
   const workspaceRef = useRef(null);
   const optionsRef = useRef(null);
   const isOwner = Boolean(user && penMeta && (user.id === penMeta.user_id || user.role === 'admin'));
   const aiAvailable = Boolean(config?.ai_enabled && (user || config?.ai_allow_guests));
+  const externalCount = externalCss.length + externalJs.length;
+
+  const isDirty = useMemo(() => {
+    if (!savedSnapshot) return false;
+    return makeSnapshot({ title, html, css, js, externalCss, externalJs }) !== savedSnapshot;
+  }, [savedSnapshot, title, html, css, js, externalCss, externalJs]);
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const onBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isDirty]);
 
   useEffect(() => {
     if (!optionsOpen) return;
@@ -119,7 +187,13 @@ export default function EditorPage() {
   }, [optionsOpen]);
 
   const executePreview = useCallback(
-    (nextHtml = html, nextCss = css, nextJs = js) => {
+    (
+      nextHtml = html,
+      nextCss = css,
+      nextJs = js,
+      nextExtCss = externalCss,
+      nextExtJs = externalJs
+    ) => {
       const nextChannel = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       setChannelId(nextChannel);
       setLogs([]);
@@ -129,11 +203,13 @@ export default function EditorPage() {
           css: nextCss,
           js: nextJs,
           channelId: nextChannel,
+          externalCss: nextExtCss,
+          externalJs: nextExtJs,
         })
       );
       setRunCounter((c) => c + 1);
     },
-    [html, css, js]
+    [html, css, js, externalCss, externalJs]
   );
 
   // Load existing pen or reset to starter template
@@ -148,11 +224,23 @@ export default function EditorPage() {
       setHtml(sHtml);
       setCss(sCss);
       setJs(sJs);
+      setExternalCss([]);
+      setExternalJs([]);
+      setSavedSnapshot(
+        makeSnapshot({
+          title: 'Untitled Pen',
+          html: sHtml,
+          css: sCss,
+          js: sJs,
+          externalCss: [],
+          externalJs: [],
+        })
+      );
       setLayoutState(readSavedLayout(config?.default_layout));
       setAutoRun(config?.auto_run !== false);
       setLoadError('');
       setLoadingPen(false);
-      executePreview(sHtml, sCss, sJs);
+      executePreview(sHtml, sCss, sJs, [], []);
       return;
     }
 
@@ -162,13 +250,27 @@ export default function EditorPage() {
       .then((data) => {
         if (cancelled) return;
         const p = data.pen;
+        const extCss = Array.isArray(p.external_css) ? p.external_css : [];
+        const extJs = Array.isArray(p.external_js) ? p.external_js : [];
         setPenMeta(p);
         setTitle(p.title);
         setHtml(p.html);
         setCss(p.css);
         setJs(p.js);
+        setExternalCss(extCss);
+        setExternalJs(extJs);
+        setSavedSnapshot(
+          makeSnapshot({
+            title: p.title,
+            html: p.html,
+            css: p.css,
+            js: p.js,
+            externalCss: extCss,
+            externalJs: extJs,
+          })
+        );
         setLayoutState(p.layout || readSavedLayout(config?.default_layout));
-        executePreview(p.html, p.css, p.js);
+        executePreview(p.html, p.css, p.js, extCss, extJs);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -188,11 +290,11 @@ export default function EditorPage() {
   useEffect(() => {
     if (!autoRun || loadingPen || loadError) return;
     const timer = setTimeout(() => {
-      executePreview(html, css, js);
+      executePreview(html, css, js, externalCss, externalJs);
     }, 380);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [html, css, js, autoRun]);
+  }, [html, css, js, externalCss, externalJs, autoRun]);
 
   // Listen to sandboxed console messages
   useEffect(() => {
@@ -250,16 +352,36 @@ export default function EditorPage() {
       if (penMeta?.slug && isOwner) {
         const data = await apiFetch(`/api/pens/${penMeta.slug}`, {
           method: 'PUT',
-          body: { title, html, css, js, layout, visibility: penMeta.visibility },
+          body: {
+            title,
+            html,
+            css,
+            js,
+            layout,
+            visibility: penMeta.visibility,
+            external_css: externalCss,
+            external_js: externalJs,
+          },
         });
         setPenMeta(data.pen);
+        setSavedSnapshot(makeSnapshot({ title, html, css, js, externalCss, externalJs }));
         showToast('Saved changes');
       } else {
         const data = await apiFetch('/api/pens', {
           method: 'POST',
-          body: { title, html, css, js, layout, visibility: 'public' },
+          body: {
+            title,
+            html,
+            css,
+            js,
+            layout,
+            visibility: 'public',
+            external_css: externalCss,
+            external_js: externalJs,
+          },
         });
         setPenMeta(data.pen);
+        setSavedSnapshot(makeSnapshot({ title, html, css, js, externalCss, externalJs }));
         showToast('Pen saved');
         navigate(`/p/${data.pen.slug}`, { replace: true });
       }
@@ -267,6 +389,52 @@ export default function EditorPage() {
       showToast(err.message);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSaveRef = useRef(handleSave);
+  handleSaveRef.current = handleSave;
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        handleSaveRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const handleFormatPane = useCallback(
+    async (lang) => {
+      setFormatting(true);
+      try {
+        if (lang === 'html') setHtml(await formatCode('html', html));
+        else if (lang === 'css') setCss(await formatCode('css', css));
+        else if (lang === 'js') setJs(await formatCode('js', js));
+        showToast(`Formatted ${lang.toUpperCase()}`);
+      } catch (err) {
+        showToast(`Format failed: ${err.message.split('\n')[0]}`);
+      } finally {
+        setFormatting(false);
+      }
+    },
+    [html, css, js, showToast]
+  );
+
+  const handleFormatAll = async () => {
+    setFormatting(true);
+    try {
+      const formatted = await formatAllCode({ html, css, js });
+      setHtml(formatted.html);
+      setCss(formatted.css);
+      setJs(formatted.js);
+      showToast('Code formatted');
+    } catch (err) {
+      showToast(`Format failed: ${err.message.split('\n')[0]}`);
+    } finally {
+      setFormatting(false);
     }
   };
 
@@ -281,10 +449,20 @@ export default function EditorPage() {
     try {
       const data = await apiFetch(`/api/pens/${penMeta.slug}/fork`, {
         method: 'POST',
-        body: { html, css, js, layout },
+        body: { html, css, js, layout, external_css: externalCss, external_js: externalJs },
       });
       setPenMeta(data.pen);
       setTitle(data.pen.title);
+      setSavedSnapshot(
+        makeSnapshot({
+          title: data.pen.title,
+          html,
+          css,
+          js,
+          externalCss,
+          externalJs,
+        })
+      );
       showToast('Forked to your pens');
       navigate(`/p/${data.pen.slug}`);
     } catch (err) {
@@ -504,8 +682,70 @@ export default function EditorPage() {
                   />
                 </label>
 
+                <label className="dropdown-item-toggle">
+                  <span>Word wrap</span>
+                  <input
+                    type="checkbox"
+                    checked={wordWrap}
+                    onChange={(e) => setWordWrap(e.target.checked)}
+                    id="toggle-word-wrap"
+                  />
+                </label>
+
+                <div className="dropdown-item-toggle" style={{ cursor: 'default' }}>
+                  <span>Font size</span>
+                  <div className="stepper-control">
+                    <button
+                      type="button"
+                      onClick={() => setFontSize(fontSize - 1)}
+                      disabled={fontSize <= 11}
+                      aria-label="Decrease font size"
+                    >
+                      &minus;
+                    </button>
+                    <span>{fontSize}px</span>
+                    <button
+                      type="button"
+                      onClick={() => setFontSize(fontSize + 1)}
+                      disabled={fontSize >= 20}
+                      aria-label="Increase font size"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  className="dropdown-item-btn"
+                  disabled={formatting}
+                  id="btn-format-code"
+                  onClick={() => {
+                    setOptionsOpen(false);
+                    handleFormatAll();
+                  }}
+                >
+                  <Wand2 size={14} />
+                  <span style={{ flex: 1 }}>{formatting ? 'Formatting...' : 'Format code'}</span>
+                  <span style={{ fontSize: 10.5, color: 'var(--ink-subtle)' }}>Shift+Alt+F</span>
+                </button>
+
                 <div className="dropdown-divider" />
                 <div className="dropdown-section-label">Pen</div>
+
+                <button
+                  type="button"
+                  className="dropdown-item-btn"
+                  id="btn-external-resources"
+                  onClick={() => {
+                    setOptionsOpen(false);
+                    setResourcesOpen(true);
+                  }}
+                >
+                  <Package size={14} />
+                  <span style={{ flex: 1 }}>External resources</span>
+                  {externalCount > 0 && <span className="badge badge-accent">{externalCount}</span>}
+                </button>
 
                 {penMeta && (
                   <button
@@ -733,7 +973,21 @@ export default function EditorPage() {
           html={html}
           css={css}
           js={js}
+          externalCss={externalCss}
+          externalJs={externalJs}
           onClose={() => setExportOpen(false)}
+        />
+      )}
+
+      {resourcesOpen && (
+        <ResourcesModal
+          externalCss={externalCss}
+          externalJs={externalJs}
+          onChange={({ externalCss: nextCss, externalJs: nextJs }) => {
+            setExternalCss(nextCss);
+            setExternalJs(nextJs);
+          }}
+          onClose={() => setResourcesOpen(false)}
         />
       )}
 

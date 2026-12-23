@@ -6,6 +6,37 @@ import { getAllSettings } from '../services/settings.js';
 const VALID_LAYOUTS = new Set(['left', 'right', 'top', 'quad', 'tabs']);
 const VALID_VISIBILITIES = new Set(['public', 'unlisted', 'private']);
 
+function parseUrlList(raw) {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((u) => typeof u === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function sanitizeUrlList(value) {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of value) {
+    if (out.length >= 20) break;
+    const trimmed = String(item || '').trim().slice(0, 500);
+    if (!trimmed || seen.has(trimmed)) continue;
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        seen.add(trimmed);
+        out.push(trimmed);
+      }
+    } catch {
+      // Skip invalid URLs
+    }
+  }
+  return out;
+}
+
 function formatPenRow(row) {
   return {
     id: row.id,
@@ -19,6 +50,8 @@ function formatPenRow(row) {
     js: row.js,
     layout: row.layout,
     visibility: row.visibility,
+    external_css: parseUrlList(row.external_css),
+    external_js: parseUrlList(row.external_js),
     forked_from_slug: row.forked_from_slug,
     created_at: row.created_at,
     updated_at: row.updated_at,
@@ -143,14 +176,16 @@ export function createPensRouter(db) {
     const js = String(req.body?.js || '').slice(0, 200000);
     const layout = VALID_LAYOUTS.has(req.body?.layout) ? req.body.layout : 'left';
     const visibility = VALID_VISIBILITIES.has(req.body?.visibility) ? req.body.visibility : 'public';
+    const externalCss = JSON.stringify(sanitizeUrlList(req.body?.external_css));
+    const externalJs = JSON.stringify(sanitizeUrlList(req.body?.external_js));
     const slug = nanoid(10);
 
     const info = db
       .prepare(
-        `INSERT INTO pens (slug, user_id, title, description, html, css, js, layout, visibility)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO pens (slug, user_id, title, description, html, css, js, layout, visibility, external_css, external_js)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
-      .run(slug, req.user.id, title, description, html, css, js, layout, visibility);
+      .run(slug, req.user.id, title, description, html, css, js, layout, visibility, externalCss, externalJs);
 
     const row = db
       .prepare(
@@ -191,12 +226,20 @@ export function createPensRouter(db) {
     const visibility = VALID_VISIBILITIES.has(req.body?.visibility)
       ? req.body.visibility
       : existing.visibility;
+    const externalCss =
+      req.body?.external_css !== undefined
+        ? JSON.stringify(sanitizeUrlList(req.body.external_css))
+        : existing.external_css || '[]';
+    const externalJs =
+      req.body?.external_js !== undefined
+        ? JSON.stringify(sanitizeUrlList(req.body.external_js))
+        : existing.external_js || '[]';
 
     db.prepare(
       `UPDATE pens
-       SET title = ?, description = ?, html = ?, css = ?, js = ?, layout = ?, visibility = ?, updated_at = datetime('now')
+       SET title = ?, description = ?, html = ?, css = ?, js = ?, layout = ?, visibility = ?, external_css = ?, external_js = ?, updated_at = datetime('now')
        WHERE id = ?`
-    ).run(title, description, html, css, js, layout, visibility, existing.id);
+    ).run(title, description, html, css, js, layout, visibility, externalCss, externalJs, existing.id);
 
     const row = db
       .prepare(
@@ -229,13 +272,21 @@ export function createPensRouter(db) {
     const css = req.body?.css !== undefined ? String(req.body.css).slice(0, 200000) : source.css;
     const js = req.body?.js !== undefined ? String(req.body.js).slice(0, 200000) : source.js;
     const layout = VALID_LAYOUTS.has(req.body?.layout) ? req.body.layout : source.layout;
+    const externalCss =
+      req.body?.external_css !== undefined
+        ? JSON.stringify(sanitizeUrlList(req.body.external_css))
+        : source.external_css || '[]';
+    const externalJs =
+      req.body?.external_js !== undefined
+        ? JSON.stringify(sanitizeUrlList(req.body.external_js))
+        : source.external_js || '[]';
 
     const info = db
       .prepare(
-        `INSERT INTO pens (slug, user_id, title, description, html, css, js, layout, visibility, forked_from_slug)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'public', ?)`
+        `INSERT INTO pens (slug, user_id, title, description, html, css, js, layout, visibility, external_css, external_js, forked_from_slug)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'public', ?, ?, ?)`
       )
-      .run(slug, req.user.id, title, source.description, html, css, js, layout, source.slug);
+      .run(slug, req.user.id, title, source.description, html, css, js, layout, externalCss, externalJs, source.slug);
 
     const row = db
       .prepare(

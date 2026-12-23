@@ -34,6 +34,8 @@ CREATE TABLE IF NOT EXISTS pens (
   js TEXT NOT NULL DEFAULT '',
   layout TEXT NOT NULL DEFAULT 'left' CHECK (layout IN ('left', 'right', 'top', 'quad', 'tabs')),
   visibility TEXT NOT NULL DEFAULT 'public' CHECK (visibility IN ('public', 'unlisted', 'private')),
+  external_css TEXT NOT NULL DEFAULT '[]',
+  external_js TEXT NOT NULL DEFAULT '[]',
   forked_from_slug TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now')),

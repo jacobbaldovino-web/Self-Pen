@@ -119,10 +119,21 @@ test('full Self-Pen lifecycle: setup, auth modes, invites, pens, admin, and AI h
     const pubPen = await srv.req('/api/pens', {
       method: 'POST',
       cookie: bobCookie,
-      body: { title: 'Public Card', html: '<p>Hi</p>', css: '', js: '', layout: 'quad', visibility: 'public' },
+      body: {
+        title: 'Public Card',
+        html: '<p>Hi</p>',
+        css: '',
+        js: '',
+        layout: 'quad',
+        visibility: 'public',
+        external_css: ['https://cdn.example.com/lib.css', 'javascript:alert(1)'],
+        external_js: ['https://cdn.example.com/lib.js'],
+      },
     });
     assert.equal(pubPen.status, 201);
     assert.equal(pubPen.data.pen.layout, 'quad');
+    assert.deepEqual(pubPen.data.pen.external_css, ['https://cdn.example.com/lib.css']);
+    assert.deepEqual(pubPen.data.pen.external_js, ['https://cdn.example.com/lib.js']);
 
     const privPen = await srv.req('/api/pens', {
       method: 'POST',

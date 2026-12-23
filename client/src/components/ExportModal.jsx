@@ -2,18 +2,26 @@ import React, { useState } from 'react';
 import { X, FileCode, Archive } from 'lucide-react';
 import { downloadSingleHtml, downloadZipBundle } from '../utils/exportUtils.js';
 
-export default function ExportModal({ title, html, css, js, onClose }) {
+export default function ExportModal({
+  title,
+  html,
+  css,
+  js,
+  externalCss = [],
+  externalJs = [],
+  onClose,
+}) {
   const [busy, setBusy] = useState(false);
 
   const handleHtml = () => {
-    downloadSingleHtml({ title, html, css, js });
+    downloadSingleHtml({ title, html, css, js, externalCss, externalJs });
     onClose();
   };
 
   const handleZip = async () => {
     setBusy(true);
     try {
-      await downloadZipBundle({ title, html, css, js });
+      await downloadZipBundle({ title, html, css, js, externalCss, externalJs });
       onClose();
     } finally {
       setBusy(false);

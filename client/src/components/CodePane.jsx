@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { EditorState } from '@codemirror/state';
+import { Compartment, EditorState } from '@codemirror/state';
 import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab, insertNewlineAndIndent } from '@codemirror/commands';
 import {
@@ -16,6 +16,7 @@ import {
   completionKeymap,
   completionStatus,
 } from '@codemirror/autocomplete';
+import { search, searchKeymap } from '@codemirror/search';
 import { linter, lintGutter } from '@codemirror/lint';
 import { html } from '@codemirror/lang-html';
 import { css } from '@codemirror/lang-css';
@@ -63,6 +64,69 @@ const pastelEditorTheme = EditorView.theme({
   '.cm-selectionBackground, ::selection': {
     backgroundColor: 'var(--accent-wash) !important',
   },
+  '.cm-selectionMatch': {
+    backgroundColor: 'color-mix(in srgb, var(--accent) 18%, transparent)',
+    borderRadius: '2px',
+  },
+  '.cm-searchMatch': {
+    backgroundColor: 'color-mix(in srgb, var(--warn) 28%, transparent)',
+    borderRadius: '2px',
+  },
+  '.cm-searchMatch.cm-searchMatch-selected': {
+    backgroundColor: 'color-mix(in srgb, var(--accent) 32%, transparent)',
+  },
+  '.cm-panels': {
+    backgroundColor: 'var(--surface-subtle)',
+    color: 'var(--ink)',
+    borderBottom: '1px solid var(--border)',
+    fontFamily: 'var(--font-ui)',
+    fontSize: '12px',
+  },
+  '.cm-panel.cm-search': {
+    padding: '6px 10px',
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: '4px 6px',
+  },
+  '.cm-panel.cm-search input, .cm-panel.cm-search button, .cm-panel.cm-search label': {
+    fontFamily: 'var(--font-ui)',
+    fontSize: '12px',
+    margin: '0',
+  },
+  '.cm-panel.cm-search .cm-textfield': {
+    border: '1px solid var(--border)',
+    borderRadius: '6px',
+    padding: '3px 7px',
+    backgroundColor: 'var(--surface)',
+    color: 'var(--ink)',
+  },
+  '.cm-panel.cm-search .cm-textfield:focus': {
+    outline: 'none',
+    borderColor: 'var(--accent)',
+    boxShadow: '0 0 0 2px var(--accent-wash)',
+  },
+  '.cm-panel.cm-search .cm-button': {
+    border: '1px solid var(--border)',
+    borderRadius: '6px',
+    padding: '3px 8px',
+    backgroundImage: 'none',
+    backgroundColor: 'var(--surface)',
+    color: 'var(--ink)',
+    cursor: 'pointer',
+  },
+  '.cm-panel.cm-search .cm-button:hover': {
+    backgroundColor: 'var(--surface-hover)',
+  },
+  '.cm-panel.cm-search button[name="close"]': {
+    color: 'var(--ink-muted)',
+    fontSize: '15px',
+    lineHeight: '1',
+    padding: '2px 5px',
+    background: 'transparent',
+    border: 'none',
+    cursor: 'pointer',
+  },
   '.cm-tooltip': {
     backgroundColor: 'var(--surface)',
     border: '1px solid var(--border)',
@@ -106,21 +170,13 @@ function getLanguageExtension(language) {
   return javascript();
 }
 
-/**
- * Returns true when a JS line before the cursor looks like a complete statement
- * that can safely receive an automatic trailing semicolon on Enter.
- */
 function shouldInsertSemicolon(lineText) {
-  // Strip trailing inline // comment for inspection
   const withoutComment = lineText.replace(/\/\/.*$/, '');
   const trimmed = withoutComment.trim();
   if (!trimmed) return false;
   if (trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*')) return false;
-  // Already terminated or continuing a block / expression
   if (/[;{},:(\[.=+\-*/<>!&|?~^`]$/.test(trimmed)) return false;
-  // Control-flow keywords without braces yet (e.g., if (x), for (...), else, do, try)
   if (/^(if|else|for|while|switch|catch|finally|do|try|function|class)\b/.test(trimmed)) return false;
-  // Arrow function or object property shorthand lines
   if (trimmed.endsWith('=>')) return false;
   return true;
 }
@@ -131,16 +187,25 @@ export default function CodePane({
   value,
   onChange,
   onRun,
+  onSave,
+  onFormat,
   showHeader = true,
   autoSemicolon = false,
+  wordWrap = false,
+  fontSize = 13,
 }) {
   const hostRef = useRef(null);
   const viewRef = useRef(null);
+  const wrapCompartmentRef = useRef(new Compartment());
   const onChangeRef = useRef(onChange);
   const onRunRef = useRef(onRun);
+  const onSaveRef = useRef(onSave);
+  const onFormatRef = useRef(onFormat);
   const autoSemicolonRef = useRef(autoSemicolon);
   onChangeRef.current = onChange;
   onRunRef.current = onRun;
+  onSaveRef.current = onSave;
+  onFormatRef.current = onFormat;
   autoSemicolonRef.current = autoSemicolon;
 
   useEffect(() => {
@@ -163,9 +228,24 @@ export default function CodePane({
         },
       },
       {
+        key: 'Mod-s',
+        preventDefault: true,
+        run: () => {
+          onSaveRef.current?.();
+          return true;
+        },
+      },
+      {
+        key: 'Shift-Alt-f',
+        preventDefault: true,
+        run: () => {
+          onFormatRef.current?.(language);
+          return true;
+        },
+      },
+      {
         key: 'Enter',
         run: (view) => {
-          // Let active autocomplete popup accept the selected suggestion first
           if (completionStatus(view.state) === 'active') return false;
           if (language !== 'js' || !autoSemicolonRef.current) return false;
 
@@ -177,7 +257,6 @@ export default function CodePane({
           const beforeCursor = line.text.slice(0, sel.head - line.from);
           const afterCursor = line.text.slice(sel.head - line.from);
 
-          // Only append semicolon when pressing Enter at the end of a statement line
           if (afterCursor.trim().length > 0) return false;
           if (!shouldInsertSemicolon(beforeCursor)) return false;
 
@@ -201,6 +280,8 @@ export default function CodePane({
         closeBrackets(),
         indentOnInput(),
         indentUnit.of('  '),
+        wrapCompartmentRef.current.of(wordWrap ? EditorView.lineWrapping : []),
+        search({ top: true }),
         getLanguageExtension(language),
         autocompletion({
           activateOnTyping: true,
@@ -212,6 +293,7 @@ export default function CodePane({
         offlineLinter,
         customKeymap,
         keymap.of([
+          ...searchKeymap,
           ...completionKeymap,
           ...closeBracketsKeymap,
           indentWithTab,
@@ -237,7 +319,16 @@ export default function CodePane({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [language]);
 
-  // Keep CodeMirror synced when pen is loaded or reset externally
+  // Toggle word wrap live without losing cursor or undo history
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({
+      effects: wrapCompartmentRef.current.reconfigure(wordWrap ? EditorView.lineWrapping : []),
+    });
+  }, [wordWrap]);
+
+  // Keep CodeMirror synced when pen is loaded, formatted, or reset externally
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
@@ -250,7 +341,11 @@ export default function CodePane({
   }, [value]);
 
   return (
-    <section className="code-pane" aria-label={`${label} editor`}>
+    <section
+      className="code-pane"
+      aria-label={`${label} editor`}
+      style={{ '--editor-font-size': `${fontSize}px` }}
+    >
       {showHeader && (
         <div className="code-pane-header">
           <span>
