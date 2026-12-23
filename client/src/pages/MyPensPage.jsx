@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2, Pencil, Share2, Download, Check, X } from 'lucide-react';
 import { apiFetch } from '../utils/api.js';
 import { useApp } from '../context/AppContext.jsx';
+import ShareModal from '../components/ShareModal.jsx';
+import ExportModal from '../components/ExportModal.jsx';
 
 export default function MyPensPage() {
   const { showToast } = useApp();
@@ -10,6 +12,15 @@ export default function MyPensPage() {
   const [visibility, setVisibility] = useState('');
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
+
+  // Inline rename state
+  const [renamingSlug, setRenamingSlug] = useState('');
+  const [renameDraft, setRenameDraft] = useState('');
+  const [renameBusy, setRenameBusy] = useState(false);
+
+  // Modals
+  const [sharePen, setSharePen] = useState(null);
+  const [exportPen, setExportPen] = useState(null);
 
   const load = (vis = visibility, q = query) => {
     setLoading(true);
@@ -26,6 +37,54 @@ export default function MyPensPage() {
     load('', '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const startRename = (pen) => {
+    setRenamingSlug(pen.slug);
+    setRenameDraft(pen.title);
+  };
+
+  const cancelRename = () => {
+    setRenamingSlug('');
+    setRenameDraft('');
+  };
+
+  const submitRename = async (slug) => {
+    const trimmed = renameDraft.trim();
+    if (!trimmed) {
+      showToast('Title cannot be empty');
+      return;
+    }
+    setRenameBusy(true);
+    try {
+      const data = await apiFetch(`/api/pens/${slug}`, {
+        method: 'PUT',
+        body: { title: trimmed },
+      });
+      setPens((prev) => prev.map((p) => (p.slug === slug ? data.pen : p)));
+      setRenamingSlug('');
+      setRenameDraft('');
+      showToast('Pen renamed');
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setRenameBusy(false);
+    }
+  };
+
+  const handleVisibilityChange = async (nextVisibility) => {
+    if (!sharePen) return;
+    try {
+      const data = await apiFetch(`/api/pens/${sharePen.slug}`, {
+        method: 'PUT',
+        body: { visibility: nextVisibility },
+      });
+      setSharePen(data.pen);
+      setPens((prev) => prev.map((p) => (p.slug === data.pen.slug ? data.pen : p)));
+      showToast(`Visibility set to ${nextVisibility}`);
+    } catch (err) {
+      showToast(err.message);
+    }
+  };
 
   const handleDelete = async (slug) => {
     if (!window.confirm('Delete this pen permanently?')) return;
@@ -101,9 +160,51 @@ export default function MyPensPage() {
                 {pens.map((pen) => (
                   <tr key={pen.slug}>
                     <td>
-                      <Link to={`/p/${pen.slug}`} style={{ fontWeight: 600 }}>
-                        {pen.title}
-                      </Link>
+                      {renamingSlug === pen.slug ? (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            submitRename(pen.slug);
+                          }}
+                          style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+                        >
+                          <input
+                            className="input"
+                            style={{ padding: '4px 8px', height: 28, maxWidth: 220 }}
+                            value={renameDraft}
+                            onChange={(e) => setRenameDraft(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Escape') cancelRename();
+                            }}
+                            autoFocus
+                            disabled={renameBusy}
+                            aria-label="New pen title"
+                          />
+                          <button
+                            type="submit"
+                            className="btn btn-sm btn-primary btn-icon"
+                            disabled={renameBusy}
+                            title="Save title"
+                            aria-label="Save title"
+                          >
+                            <Check size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-icon"
+                            onClick={cancelRename}
+                            disabled={renameBusy}
+                            title="Cancel rename"
+                            aria-label="Cancel rename"
+                          >
+                            <X size={13} />
+                          </button>
+                        </form>
+                      ) : (
+                        <Link to={`/p/${pen.slug}`} style={{ fontWeight: 600 }}>
+                          {pen.title}
+                        </Link>
+                      )}
                     </td>
                     <td>
                       <span className={`badge ${pen.visibility === 'private' ? 'badge-warn' : 'badge-accent'}`}>
@@ -114,15 +215,47 @@ export default function MyPensPage() {
                       {new Date(pen.updated_at + 'Z').toLocaleString()}
                     </td>
                     <td style={{ textAlign: 'right' }}>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-danger"
-                        onClick={() => handleDelete(pen.slug)}
-                        title="Delete pen"
-                      >
-                        <Trash2 size={13} />
-                        Delete
-                      </button>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => startRename(pen)}
+                          title="Rename pen"
+                          aria-label={`Rename ${pen.title}`}
+                        >
+                          <Pencil size={13} />
+                          Rename
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => setSharePen(pen)}
+                          title="Share pen"
+                          aria-label={`Share ${pen.title}`}
+                        >
+                          <Share2 size={13} />
+                          Share
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => setExportPen(pen)}
+                          title="Export pen"
+                          aria-label={`Export ${pen.title}`}
+                        >
+                          <Download size={13} />
+                          Export
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-danger btn-icon"
+                          onClick={() => handleDelete(pen.slug)}
+                          title="Delete pen"
+                          aria-label={`Delete ${pen.title}`}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -130,6 +263,24 @@ export default function MyPensPage() {
             </table>
           </div>
         </div>
+      )}
+
+      {sharePen && (
+        <ShareModal
+          pen={sharePen}
+          onClose={() => setSharePen(null)}
+          onVisibilityChange={handleVisibilityChange}
+        />
+      )}
+
+      {exportPen && (
+        <ExportModal
+          title={exportPen.title}
+          html={exportPen.html}
+          css={exportPen.css}
+          js={exportPen.js}
+          onClose={() => setExportPen(null)}
+        />
       )}
     </div>
   );

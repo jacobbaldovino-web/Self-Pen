@@ -21,7 +21,6 @@ import { html } from '@codemirror/lang-html';
 import { css } from '@codemirror/lang-css';
 import { javascript } from '@codemirror/lang-javascript';
 import { tags as t } from '@lezer/highlight';
-import { Sparkles } from 'lucide-react';
 import { getOfflineDiagnostics } from '../utils/syntaxHints.js';
 
 const pastelHighlightStyle = HighlightStyle.define([
@@ -133,7 +132,6 @@ export default function CodePane({
   onChange,
   onRun,
   showHeader = true,
-  onAskHint,
   autoSemicolon = false,
 }) {
   const hostRef = useRef(null);
@@ -259,18 +257,6 @@ export default function CodePane({
             <span className={`lang-dot lang-dot-${language}`} />
             {label}
           </span>
-          {onAskHint && (
-            <button
-              type="button"
-              className="btn btn-sm"
-              style={{ height: 22, padding: '0 7px', fontSize: 11 }}
-              onClick={() => onAskHint({ language, error: '' })}
-              title={`Ask AI for a quick ${label} syntax hint`}
-            >
-              <Sparkles size={11} />
-              Hint
-            </button>
-          )}
         </div>
       )}
       <div className="code-pane-body" ref={hostRef} />

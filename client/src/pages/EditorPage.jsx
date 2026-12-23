@@ -13,6 +13,8 @@ import {
   Layers,
   Sparkles,
   RotateCcw,
+  SlidersHorizontal,
+  ChevronDown,
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext.jsx';
@@ -90,12 +92,32 @@ export default function EditorPage() {
   const [saving, setSaving] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const [aiContext, setAiContext] = useState(null);
   const [bannerDismissed, setBannerDismissed] = useState(false);
 
   const workspaceRef = useRef(null);
+  const optionsRef = useRef(null);
   const isOwner = Boolean(user && penMeta && (user.id === penMeta.user_id || user.role === 'admin'));
   const aiAvailable = Boolean(config?.ai_enabled && (user || config?.ai_allow_guests));
+
+  useEffect(() => {
+    if (!optionsOpen) return;
+    const onPointerDown = (e) => {
+      if (optionsRef.current && !optionsRef.current.contains(e.target)) {
+        setOptionsOpen(false);
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setOptionsOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [optionsOpen]);
 
   const executePreview = useCallback(
     (nextHtml = html, nextCss = css, nextJs = js) => {
@@ -394,47 +416,48 @@ export default function EditorPage() {
             </button>
           </div>
 
-          <label
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              fontSize: 12.5,
-              color: 'var(--ink-muted)',
-              cursor: 'pointer',
-              padding: '0 4px',
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={autoRun}
-              onChange={(e) => setAutoRun(e.target.checked)}
-              style={{ accentColor: 'var(--accent)' }}
-            />
-            Auto-run
-          </label>
-
-          <label
-            title="Automatically add missing semicolons in JS when pressing Enter"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              fontSize: 12.5,
-              color: 'var(--ink-muted)',
-              cursor: 'pointer',
-              padding: '0 4px',
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={autoSemicolon}
-              onChange={(e) => setAutoSemicolon(e.target.checked)}
-              style={{ accentColor: 'var(--accent)' }}
-              id="toggle-auto-semicolon"
-            />
-            Auto ;
-          </label>
+          <div className="dropdown" ref={optionsRef}>
+            <button
+              type="button"
+              className={`btn btn-sm ${optionsOpen ? 'btn-soft' : ''}`}
+              onClick={() => setOptionsOpen((open) => !open)}
+              aria-haspopup="menu"
+              aria-expanded={optionsOpen}
+              id="btn-editor-options"
+            >
+              <SlidersHorizontal size={13} />
+              Options
+              <ChevronDown size={13} />
+            </button>
+            {optionsOpen && (
+              <div className="dropdown-menu" role="menu">
+                <label className="dropdown-item-toggle">
+                  <span>
+                    Auto-run preview
+                    <span className="dropdown-item-sub">Re-run automatically as you type</span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={autoRun}
+                    onChange={(e) => setAutoRun(e.target.checked)}
+                    id="toggle-auto-run"
+                  />
+                </label>
+                <label className="dropdown-item-toggle">
+                  <span>
+                    Auto semicolons (JS)
+                    <span className="dropdown-item-sub">Add missing &ldquo;;&rdquo; on Enter</span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={autoSemicolon}
+                    onChange={(e) => setAutoSemicolon(e.target.checked)}
+                    id="toggle-auto-semicolon"
+                  />
+                </label>
+              </div>
+            )}
+          </div>
 
           <button
             type="button"
@@ -498,7 +521,6 @@ export default function EditorPage() {
               value={html}
               onChange={setHtml}
               onRun={() => executePreview()}
-              onAskHint={aiAvailable ? setAiContext : undefined}
             />
             <CodePane
               language="js"
@@ -506,7 +528,6 @@ export default function EditorPage() {
               value={js}
               onChange={setJs}
               onRun={() => executePreview()}
-              onAskHint={aiAvailable ? setAiContext : undefined}
               autoSemicolon={autoSemicolon}
             />
             <CodePane
@@ -515,7 +536,6 @@ export default function EditorPage() {
               value={css}
               onChange={setCss}
               onRun={() => executePreview()}
-              onAskHint={aiAvailable ? setAiContext : undefined}
             />
             <div className="preview-region">
               <div className="preview-header">
@@ -592,7 +612,6 @@ export default function EditorPage() {
                     value={html}
                     onChange={setHtml}
                     onRun={() => executePreview()}
-                    onAskHint={aiAvailable ? setAiContext : undefined}
                   />
                   <CodePane
                     language="css"
@@ -600,7 +619,6 @@ export default function EditorPage() {
                     value={css}
                     onChange={setCss}
                     onRun={() => executePreview()}
-                    onAskHint={aiAvailable ? setAiContext : undefined}
                   />
                   <CodePane
                     language="js"
@@ -608,7 +626,6 @@ export default function EditorPage() {
                     value={js}
                     onChange={setJs}
                     onRun={() => executePreview()}
-                    onAskHint={aiAvailable ? setAiContext : undefined}
                     autoSemicolon={autoSemicolon}
                   />
                 </>
