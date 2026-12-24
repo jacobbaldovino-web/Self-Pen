@@ -16,6 +16,7 @@ import {
 import { useApp } from '../context/AppContext.jsx';
 import { apiFetch } from '../utils/api.js';
 import ConfirmModal from '../components/ConfirmModal.jsx';
+import InfoTooltip from '../components/InfoTooltip.jsx';
 
 const TABS = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -407,7 +408,10 @@ export default function AdminPage() {
 
                 <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <div className="field">
-                    <label htmlFor="admin-reg-mode">Registration Mode</label>
+                    <label htmlFor="admin-reg-mode" className="label-with-tip">
+                      Registration Mode
+                      <InfoTooltip text="Open lets anyone create an account. Invite Only requires a valid invite code from the table below. Admin Only disables self-signup completely." />
+                    </label>
                     <select
                       id="admin-reg-mode"
                       className="select"
@@ -422,7 +426,10 @@ export default function AdminPage() {
 
                   <label className="toggle-row" style={{ cursor: 'pointer' }}>
                     <div>
-                      <div style={{ fontWeight: 600 }}>Allow Guest Sandbox</div>
+                      <div className="label-with-tip" style={{ fontWeight: 600 }}>
+                        Allow Guest Sandbox
+                        <InfoTooltip text="Lets signed-out visitors use the editor, run previews, and export code. Turning this off redirects visitors to the sign-in page." />
+                      </div>
                       <div className="field-hint">Guests can edit, preview, and export pens without signing in.</div>
                     </div>
                     <input
@@ -435,7 +442,10 @@ export default function AdminPage() {
 
                   <label className="toggle-row" style={{ cursor: 'pointer' }}>
                     <div>
-                      <div style={{ fontWeight: 600 }}>Allow Guests to Browse Explore</div>
+                      <div className="label-with-tip" style={{ fontWeight: 600 }}>
+                        Allow Guests to Browse Explore
+                        <InfoTooltip text="Controls whether signed-out visitors can see the public Explore gallery. Requires Guest Sandbox to be enabled." />
+                      </div>
                       <div className="field-hint">Show public pens to signed-out visitors.</div>
                     </div>
                     <input
@@ -603,7 +613,10 @@ export default function AdminPage() {
                     ))}
                   </div>
                   <div className="field" style={{ maxWidth: 260 }}>
-                    <label htmlFor="admin-custom-accent">Custom Accent Override (optional)</label>
+                    <label htmlFor="admin-custom-accent" className="label-with-tip">
+                      Custom Accent Override (optional)
+                      <InfoTooltip text="Sets a custom hex color for buttons, active states, and highlights on top of the selected pastel preset." />
+                    </label>
                     <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                       <input
                         type="color"
@@ -644,7 +657,10 @@ export default function AdminPage() {
                 <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
                     <div className="field">
-                      <label htmlFor="admin-default-layout">Default Layout</label>
+                      <label htmlFor="admin-default-layout" className="label-with-tip">
+                        Default Layout
+                        <InfoTooltip text="Site-wide starting layout for guests and users who leave their personal layout set to 'Use site default'." />
+                      </label>
                       <select
                         id="admin-default-layout"
                         className="select"
@@ -659,7 +675,10 @@ export default function AdminPage() {
                       </select>
                     </div>
                     <label className="toggle-row" style={{ borderBottom: 'none', cursor: 'pointer', alignSelf: 'end' }}>
-                      <span style={{ fontWeight: 600 }}>Auto-run preview by default</span>
+                      <span className="label-with-tip" style={{ fontWeight: 600 }}>
+                        Auto-run preview by default
+                        <InfoTooltip text="Determines whether new pens re-run automatically as users type before they override it locally or in Settings." />
+                      </span>
                       <input
                         type="checkbox"
                         checked={Boolean(settings.auto_run)}
@@ -670,7 +689,10 @@ export default function AdminPage() {
                   </div>
 
                   <div className="field">
-                    <label>Starter HTML</label>
+                    <label className="label-with-tip">
+                      Starter HTML
+                      <InfoTooltip text="Default HTML shown in new pens and available as 'Site Default' inside the editor Templates picker." />
+                    </label>
                     <textarea className="textarea textarea-code" value={settings.starter_html} onChange={(e) => updateField('starter_html', e.target.value)} />
                   </div>
                   <div className="field">
@@ -703,7 +725,10 @@ export default function AdminPage() {
                 <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                   <label className="toggle-row" style={{ cursor: 'pointer' }}>
                     <div>
-                      <div style={{ fontWeight: 600 }}>Enable AI Syntax Helper</div>
+                      <div className="label-with-tip" style={{ fontWeight: 600 }}>
+                        Enable AI Syntax Helper
+                        <InfoTooltip text="Turns on the optional AI-powered hint endpoint. Built-in offline CodeMirror hints remain active even when this is off." />
+                      </div>
                       <div className="field-hint">Adds a subtle "Hint" button in the editor and next to console errors.</div>
                     </div>
                     <input
@@ -716,7 +741,10 @@ export default function AdminPage() {
 
                   <label className="toggle-row" style={{ cursor: 'pointer' }}>
                     <div>
-                      <div style={{ fontWeight: 600 }}>Allow Guests to Request Hints</div>
+                      <div className="label-with-tip" style={{ fontWeight: 600 }}>
+                        Allow Guests to Request Hints
+                        <InfoTooltip text="Leave off to protect your API quota or local GPU by restricting AI hints to signed-in accounts only." />
+                      </div>
                       <div className="field-hint">When off, only signed-in users can call your configured AI endpoint.</div>
                     </div>
                     <input
@@ -728,7 +756,10 @@ export default function AdminPage() {
                   </label>
 
                   <div className="field">
-                    <label htmlFor="ai-base-url">OpenAI-Compatible Base URL</label>
+                    <label htmlFor="ai-base-url" className="label-with-tip">
+                      OpenAI-Compatible Base URL
+                      <InfoTooltip text="Any endpoint implementing /chat/completions. Works with local Ollama, LM Studio, OpenAI, or compatible gateways." />
+                    </label>
                     <input
                       id="ai-base-url"
                       className="input"
@@ -743,7 +774,10 @@ export default function AdminPage() {
 
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
                     <div className="field">
-                      <label htmlFor="ai-model">Model Name</label>
+                      <label htmlFor="ai-model" className="label-with-tip">
+                        Model Name
+                        <InfoTooltip text="Exact model identifier expected by your endpoint, such as llama3.2 or gpt-4o-mini." />
+                      </label>
                       <input
                         id="ai-model"
                         className="input"
@@ -753,7 +787,10 @@ export default function AdminPage() {
                       />
                     </div>
                     <div className="field">
-                      <label htmlFor="ai-rate-limit">Rate Limit (hints / min)</label>
+                      <label htmlFor="ai-rate-limit" className="label-with-tip">
+                        Rate Limit (hints / min)
+                        <InfoTooltip text="Maximum number of AI hint requests allowed per user/IP per minute to prevent accidental spam." />
+                      </label>
                       <input
                         id="ai-rate-limit"
                         type="number"
@@ -767,8 +804,10 @@ export default function AdminPage() {
                   </div>
 
                   <div className="field">
-                    <label htmlFor="ai-api-key">
-                      API Key {settings.ai_api_key_set && <span className="badge badge-ok" style={{ marginLeft: 6 }}>Saved on server</span>}
+                    <label htmlFor="ai-api-key" className="label-with-tip">
+                      API Key
+                      <InfoTooltip text="Stored encrypted/server-side only and never sent to the browser. Optional for local servers like Ollama." />
+                      {settings.ai_api_key_set && <span className="badge badge-ok" style={{ marginLeft: 4 }}>Saved on server</span>}
                     </label>
                     <input
                       id="ai-api-key"

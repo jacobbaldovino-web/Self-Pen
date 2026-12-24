@@ -33,6 +33,9 @@ import ShareModal from '../components/ShareModal.jsx';
 import ExportModal from '../components/ExportModal.jsx';
 import ResourcesModal from '../components/ResourcesModal.jsx';
 import AiHintPopover from '../components/AiHintPopover.jsx';
+import ConfirmModal from '../components/ConfirmModal.jsx';
+import VisibilityBadge from '../components/VisibilityBadge.jsx';
+import { getStarterTemplates } from '../utils/starterTemplates.js';
 
 const VALID_LAYOUTS = new Set(['left', 'right', 'top', 'quad', 'tabs']);
 
@@ -188,9 +191,12 @@ export default function EditorPage() {
   const [exportOpen, setExportOpen] = useState(false);
   const [resourcesOpen, setResourcesOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [pendingTemplate, setPendingTemplate] = useState(null);
   const [aiContext, setAiContext] = useState(null);
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [savedSnapshot, setSavedSnapshot] = useState('');
+
+  const starterTemplates = useMemo(() => getStarterTemplates(config), [config]);
 
   const workspaceRef = useRef(null);
   const optionsRef = useRef(null);
@@ -386,6 +392,53 @@ export default function EditorPage() {
       window.removeEventListener('mouseup', onUp);
     };
   }, [dragging, layout]);
+
+  // Drag resizer (quad layout)
+  useEffect(() => {
+    if (!quadDrag) return;
+    const onMove = (e) => {
+      const rect = workspaceRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      if (quadDrag === 'col' || quadDrag === 'both') {
+        const pct = ((e.clientX - rect.left) / rect.width) * 100;
+        setQuadColPct(Math.max(20, Math.min(80, pct)));
+      }
+      if (quadDrag === 'row' || quadDrag === 'both') {
+        const pct = ((e.clientY - rect.top) / rect.height) * 100;
+        setQuadRowPct(Math.max(20, Math.min(80, pct)));
+      }
+    };
+    const onUp = () => setQuadDrag(null);
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+  }, [quadDrag]);
+
+  const applyTemplate = useCallback(
+    (tpl) => {
+      setHtml(tpl.html);
+      setCss(tpl.css);
+      setJs(tpl.js);
+      executePreview(tpl.html, tpl.css, tpl.js, externalCss, externalJs);
+      showToast(`Applied "${tpl.name}" template`);
+    },
+    [executePreview, externalCss, externalJs, showToast]
+  );
+
+  const requestTemplate = useCallback(
+    (tpl) => {
+      setOptionsOpen(false);
+      if (isDirty) {
+        setPendingTemplate(tpl);
+      } else {
+        applyTemplate(tpl);
+      }
+    },
+    [isDirty, applyTemplate]
+  );
 
   const handleSave = async () => {
     if (!user) {
@@ -584,9 +637,11 @@ export default function EditorPage() {
             </span>
           )}
           {penMeta?.visibility && (
-            <span className={`badge ${penMeta.visibility === 'private' ? 'badge-warn' : 'badge-accent'}`}>
-              {penMeta.visibility}
-            </span>
+            <VisibilityBadge
+              visibility={penMeta.visibility}
+              editable={isOwner}
+              onChange={handleVisibilityChange}
+            />
           )}
         </div>
 
@@ -777,6 +832,22 @@ export default function EditorPage() {
                 </button>
 
                 <div className="dropdown-divider" />
+                <div className="dropdown-section-label">Templates</div>
+                <div className="dropdown-template-grid" role="group" aria-label="Starter templates">
+                  {starterTemplates.map((tpl) => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      className="dropdown-template-btn"
+                      title={tpl.desc}
+                      onClick={() => requestTemplate(tpl)}
+                    >
+                      {tpl.name}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="dropdown-divider" />
                 <div className="dropdown-section-label">Pen</div>
 
                 <button
@@ -843,6 +914,14 @@ export default function EditorPage() {
       <main
         className={`workspace layout-${layout} ${previewExpanded ? 'preview-expanded' : ''}`}
         ref={workspaceRef}
+        style={
+          layout === 'quad' && !previewExpanded
+            ? {
+                gridTemplateColumns: `${quadColPct}% 4px 1fr`,
+                gridTemplateRows: `${quadRowPct}% 4px 1fr`,
+              }
+            : undefined
+        }
       >
         {(() => {
           const previewWidth =
@@ -943,44 +1022,83 @@ export default function EditorPage() {
           if (layout === 'quad') {
             return (
               <>
-                <CodePane
-                  language="html"
-                  label="HTML"
-                  value={html}
-                  onChange={setHtml}
-                  onRun={() => executePreview()}
-                  onSave={handleSave}
-                  onFormat={handleFormatPane}
-                  wordWrap={wordWrap}
-                  fontSize={fontSize}
-                  tabSize={tabSize}
+                <div className="quad-cell quad-cell-tl">
+                  <CodePane
+                    language="html"
+                    label="HTML"
+                    value={html}
+                    onChange={setHtml}
+                    onRun={() => executePreview()}
+                    onSave={handleSave}
+                    onFormat={handleFormatPane}
+                    wordWrap={wordWrap}
+                    fontSize={fontSize}
+                    tabSize={tabSize}
+                  />
+                </div>
+                <div
+                  className={`splitter splitter-vertical quad-splitter-col ${
+                    quadDrag === 'col' || quadDrag === 'both' ? 'dragging' : ''
+                  }`}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    setQuadDrag('col');
+                  }}
+                  role="separator"
+                  aria-orientation="vertical"
+                  aria-label="Resize left and right columns"
                 />
-                <CodePane
-                  language="js"
-                  label="JS"
-                  value={js}
-                  onChange={setJs}
-                  onRun={() => executePreview()}
-                  onSave={handleSave}
-                  onFormat={handleFormatPane}
-                  wordWrap={wordWrap}
-                  fontSize={fontSize}
-                  tabSize={tabSize}
-                  autoSemicolon={autoSemicolon}
+                <div className="quad-cell quad-cell-tr">
+                  <CodePane
+                    language="js"
+                    label="JS"
+                    value={js}
+                    onChange={setJs}
+                    onRun={() => executePreview()}
+                    onSave={handleSave}
+                    onFormat={handleFormatPane}
+                    wordWrap={wordWrap}
+                    fontSize={fontSize}
+                    tabSize={tabSize}
+                    autoSemicolon={autoSemicolon}
+                  />
+                </div>
+                <div
+                  className={`splitter splitter-horizontal quad-splitter-row ${
+                    quadDrag === 'row' || quadDrag === 'both' ? 'dragging' : ''
+                  }`}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    setQuadDrag('row');
+                  }}
+                  role="separator"
+                  aria-orientation="horizontal"
+                  aria-label="Resize top and bottom rows"
                 />
-                <CodePane
-                  language="css"
-                  label="CSS"
-                  value={css}
-                  onChange={setCss}
-                  onRun={() => executePreview()}
-                  onSave={handleSave}
-                  onFormat={handleFormatPane}
-                  wordWrap={wordWrap}
-                  fontSize={fontSize}
-                  tabSize={tabSize}
+                <div
+                  className={`quad-splitter-cross ${quadDrag === 'both' ? 'dragging' : ''}`}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    setQuadDrag('both');
+                  }}
+                  title="Drag to resize all quadrants"
+                  aria-hidden="true"
                 />
-                {previewNode}
+                <div className="quad-cell quad-cell-bl">
+                  <CodePane
+                    language="css"
+                    label="CSS"
+                    value={css}
+                    onChange={setCss}
+                    onRun={() => executePreview()}
+                    onSave={handleSave}
+                    onFormat={handleFormatPane}
+                    wordWrap={wordWrap}
+                    fontSize={fontSize}
+                    tabSize={tabSize}
+                  />
+                </div>
+                <div className="quad-cell quad-cell-br">{previewNode}</div>
               </>
             );
           }
@@ -1119,6 +1237,21 @@ export default function EditorPage() {
           context={aiContext}
           codeByLang={{ html, css, js }}
           onClose={() => setAiContext(null)}
+        />
+      )}
+
+      {pendingTemplate && (
+        <ConfirmModal
+          title="Replace unsaved code?"
+          message={`You have unsaved edits. Applying the "${pendingTemplate.name}" template will replace the HTML, CSS, and JS panes.`}
+          confirmLabel="Apply Template"
+          danger
+          onConfirm={() => {
+            const tpl = pendingTemplate;
+            setPendingTemplate(null);
+            applyTemplate(tpl);
+          }}
+          onCancel={() => setPendingTemplate(null)}
         />
       )}
     </>

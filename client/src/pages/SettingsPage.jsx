@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { User, Code2, Palette, Check } from 'lucide-react';
 import { useApp } from '../context/AppContext.jsx';
 import { apiFetch } from '../utils/api.js';
+import InfoTooltip from '../components/InfoTooltip.jsx';
 
 const TABS = [
   { id: 'account', label: 'Account', icon: User },
@@ -196,7 +197,10 @@ export default function SettingsPage() {
             <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14, paddingBottom: 8 }}>
                 <div className="field">
-                  <label htmlFor="settings-default-layout">Default Layout</label>
+                  <label htmlFor="settings-default-layout" className="label-with-tip">
+                    Default Layout
+                    <InfoTooltip text="Choose your preferred pane arrangement for new pens. Select 'Use site default' to automatically inherit whatever layout the admin configures." />
+                  </label>
                   <select
                     id="settings-default-layout"
                     className="select"
@@ -213,7 +217,10 @@ export default function SettingsPage() {
                 </div>
 
                 <div className="field">
-                  <label htmlFor="settings-tab-size">Tab Size</label>
+                  <label htmlFor="settings-tab-size" className="label-with-tip">
+                    Tab Size
+                    <InfoTooltip text="Number of spaces inserted when pressing Tab and used for automatic indentation across HTML, CSS, and JavaScript panes." />
+                  </label>
                   <select
                     id="settings-tab-size"
                     className="select"
@@ -228,7 +235,10 @@ export default function SettingsPage() {
 
               <div className="toggle-row">
                 <div>
-                  <div style={{ fontWeight: 600 }}>Font size</div>
+                  <div className="label-with-tip" style={{ fontWeight: 600 }}>
+                    Font size
+                    <InfoTooltip text="Adjusts the monospace text size inside the code editors only. UI chrome and previews stay unaffected." />
+                  </div>
                   <div className="field-hint">Code editor font size (11px – 20px).</div>
                 </div>
                 <div className="stepper-control">
@@ -254,7 +264,10 @@ export default function SettingsPage() {
 
               <label className="toggle-row" style={{ cursor: 'pointer' }}>
                 <div>
-                  <div style={{ fontWeight: 600 }}>Auto-run preview</div>
+                  <div className="label-with-tip" style={{ fontWeight: 600 }}>
+                    Auto-run preview
+                    <InfoTooltip text="When enabled, the live preview refreshes automatically shortly after you stop typing. Turn off to run manually with Ctrl/Cmd + Enter." />
+                  </div>
                   <div className="field-hint">Automatically update preview while typing.</div>
                 </div>
                 <input
@@ -267,7 +280,10 @@ export default function SettingsPage() {
 
               <label className="toggle-row" style={{ cursor: 'pointer' }}>
                 <div>
-                  <div style={{ fontWeight: 600 }}>Auto semicolons (JS)</div>
+                  <div className="label-with-tip" style={{ fontWeight: 600 }}>
+                    Auto semicolons (JS)
+                    <InfoTooltip text="Automatically appends a missing semicolon when you press Enter at the end of a JavaScript statement." />
+                  </div>
                   <div className="field-hint">Append missing semicolons when pressing Enter in JavaScript.</div>
                 </div>
                 <input
@@ -280,7 +296,10 @@ export default function SettingsPage() {
 
               <label className="toggle-row" style={{ cursor: 'pointer' }}>
                 <div>
-                  <div style={{ fontWeight: 600 }}>Word wrap</div>
+                  <div className="label-with-tip" style={{ fontWeight: 600 }}>
+                    Word wrap
+                    <InfoTooltip text="Wraps long lines onto the next visual line so you don't have to scroll horizontally inside code panes." />
+                  </div>
                   <div className="field-hint">Wrap long lines inside the code editors.</div>
                 </div>
                 <input
@@ -304,6 +323,10 @@ export default function SettingsPage() {
             </div>
 
             <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div className="label-with-tip" style={{ fontWeight: 600, fontSize: 13.5 }}>
+                Theme Override
+                <InfoTooltip text="Overrides the instance's default muted-pastel palette for your account only. Choose 'Site Default' to follow admin branding updates." />
+              </div>
               <div className="theme-grid">
                 <button
                   type="button"

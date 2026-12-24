@@ -10,6 +10,7 @@ import AuthPage from './pages/AuthPage.jsx';
 import SetupWizardPage from './pages/SetupWizardPage.jsx';
 import AdminPage from './pages/AdminPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
+import EmbedPage from './pages/EmbedPage.jsx';
 
 export default function App() {
   const { loading, setupRequired, config, user } = useApp();
@@ -31,6 +32,15 @@ export default function App() {
           <Route path="*" element={<Navigate to="/setup" replace />} />
         </Routes>
       </div>
+    );
+  }
+
+  const isEmbedRoute = location.pathname.startsWith('/embed/');
+  if (isEmbedRoute) {
+    return (
+      <Routes>
+        <Route path="/embed/:slug" element={<EmbedPage />} />
+      </Routes>
     );
   }
 

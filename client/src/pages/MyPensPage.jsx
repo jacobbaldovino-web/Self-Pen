@@ -6,6 +6,7 @@ import { useApp } from '../context/AppContext.jsx';
 import ShareModal from '../components/ShareModal.jsx';
 import ExportModal from '../components/ExportModal.jsx';
 import ConfirmModal from '../components/ConfirmModal.jsx';
+import VisibilityBadge from '../components/VisibilityBadge.jsx';
 
 export default function MyPensPage() {
   const { showToast } = useApp();
@@ -74,19 +75,23 @@ export default function MyPensPage() {
     }
   };
 
-  const handleVisibilityChange = async (nextVisibility) => {
-    if (!sharePen) return;
+  const handleVisibilityChangeFor = async (slug, nextVisibility) => {
     try {
-      const data = await apiFetch(`/api/pens/${sharePen.slug}`, {
+      const data = await apiFetch(`/api/pens/${slug}`, {
         method: 'PUT',
         body: { visibility: nextVisibility },
       });
-      setSharePen(data.pen);
       setPens((prev) => prev.map((p) => (p.slug === data.pen.slug ? data.pen : p)));
+      setSharePen((prev) => (prev && prev.slug === data.pen.slug ? data.pen : prev));
       showToast(`Visibility set to ${nextVisibility}`);
     } catch (err) {
       showToast(err.message);
     }
+  };
+
+  const handleVisibilityChange = async (nextVisibility) => {
+    if (!sharePen) return;
+    await handleVisibilityChangeFor(sharePen.slug, nextVisibility);
   };
 
   const confirmDelete = async () => {
@@ -214,9 +219,11 @@ export default function MyPensPage() {
                       )}
                     </td>
                     <td>
-                      <span className={`badge ${pen.visibility === 'private' ? 'badge-warn' : 'badge-accent'}`}>
-                        {pen.visibility}
-                      </span>
+                      <VisibilityBadge
+                        visibility={pen.visibility}
+                        editable
+                        onChange={(next) => handleVisibilityChangeFor(pen.slug, next)}
+                      />
                     </td>
                     <td style={{ color: 'var(--ink-muted)' }}>
                       {new Date(pen.updated_at + 'Z').toLocaleString()}

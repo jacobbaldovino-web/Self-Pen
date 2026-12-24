@@ -3,15 +3,31 @@ import { X, Copy, Check, Globe, Link2, Lock } from 'lucide-react';
 
 export default function ShareModal({ pen, onClose, onVisibilityChange }) {
   const [copied, setCopied] = useState(false);
+  const [copiedEmbed, setCopiedEmbed] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const shareUrl = pen?.slug ? `${window.location.origin}/p/${pen.slug}` : '';
+  const embedUrl = pen?.slug ? `${window.location.origin}/embed/${pen.slug}` : '';
+  const embedTitle = String(pen?.title || 'Self-Pen Embed').replace(/"/g, '&quot;');
+  const embedCode = embedUrl
+    ? `<iframe src="${embedUrl}" title="${embedTitle}" style="width:100%;height:360px;border:1px solid #e2ddd5;border-radius:10px;" loading="lazy" allowtransparency="true"></iframe>`
+    : '';
 
   const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Fallback
+    }
+  };
+
+  const copyEmbed = async () => {
+    try {
+      await navigator.clipboard.writeText(embedCode);
+      setCopiedEmbed(true);
+      setTimeout(() => setCopiedEmbed(false), 1800);
     } catch {
       // Fallback
     }
@@ -94,6 +110,29 @@ export default function ShareModal({ pen, onClose, onVisibilityChange }) {
                     {copied ? 'Copied' : 'Copy'}
                   </button>
                 </div>
+              </div>
+
+              <div className="field">
+                <label htmlFor="share-embed-input">Embed Snippet</label>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+                  <textarea
+                    id="share-embed-input"
+                    className="textarea textarea-code"
+                    style={{ minHeight: 68, fontSize: 11.5 }}
+                    readOnly
+                    value={embedCode}
+                    onFocus={(e) => e.target.select()}
+                  />
+                  <button type="button" className="btn btn-soft" onClick={copyEmbed} style={{ flexShrink: 0 }}>
+                    {copiedEmbed ? <Check size={14} /> : <Copy size={14} />}
+                    {copiedEmbed ? 'Copied' : 'Copy'}
+                  </button>
+                </div>
+                {pen.visibility === 'private' && (
+                  <span className="field-hint">
+                    Private pens can only be viewed in embeds while signed in as the owner or an admin.
+                  </span>
+                )}
               </div>
             </>
           )}
