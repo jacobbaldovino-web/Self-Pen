@@ -2,6 +2,7 @@ import express from 'express';
 import bcrypt from 'bcryptjs';
 import rateLimit from 'express-rate-limit';
 import { getAllSettings } from '../services/settings.js';
+import { parseUserPreferences, sanitizeUserPreferences } from '../services/userPreferences.js';
 import {
   createSession,
   deleteSession,
@@ -36,7 +37,7 @@ export function createAuthRouter(db, secret) {
 
     const user = db
       .prepare(
-        'SELECT id, username, email, password_hash, role, is_active, created_at FROM users WHERE username = ? OR email = ? LIMIT 1'
+        'SELECT id, username, email, password_hash, role, is_active, preferences, created_at FROM users WHERE username = ? OR email = ? LIMIT 1'
       )
       .get(identifier, identifier.toLowerCase());
 
@@ -57,6 +58,7 @@ export function createAuthRouter(db, secret) {
         email: user.email,
         role: user.role,
         is_active: Boolean(user.is_active),
+        preferences: parseUserPreferences(user.preferences),
         created_at: user.created_at,
       },
     });
@@ -129,7 +131,7 @@ export function createAuthRouter(db, secret) {
         )
         .run(username, email, passwordHash);
       createdUser = db
-        .prepare('SELECT id, username, email, role, is_active, created_at FROM users WHERE id = ?')
+        .prepare('SELECT id, username, email, role, is_active, preferences, created_at FROM users WHERE id = ?')
         .get(info.lastInsertRowid);
     });
 
@@ -146,7 +148,11 @@ export function createAuthRouter(db, secret) {
     setSessionCookie(res, token);
 
     res.status(201).json({
-      user: { ...createdUser, is_active: Boolean(createdUser.is_active) },
+      user: {
+        ...createdUser,
+        is_active: Boolean(createdUser.is_active),
+        preferences: parseUserPreferences(createdUser.preferences),
+      },
     });
   });
 
@@ -155,6 +161,67 @@ export function createAuthRouter(db, secret) {
     deleteSession(db, token, secret);
     clearSessionCookie(res);
     res.json({ ok: true });
+  });
+
+  router.get('/preferences', requireAuth, (req, res) => {
+    const row = db.prepare('SELECT preferences FROM users WHERE id = ?').get(req.user.id);
+    res.json({ preferences: parseUserPreferences(row?.preferences) });
+  });
+
+  router.put('/preferences', requireAuth, (req, res) => {
+    const row = db.prepare('SELECT preferences FROM users WHERE id = ?').get(req.user.id);
+    const current = parseUserPreferences(row?.preferences);
+    const next = sanitizeUserPreferences(req.body || {}, current);
+    db.prepare("UPDATE users SET preferences = ?, updated_at = datetime('now') WHERE id = ?").run(
+      JSON.stringify(next),
+      req.user.id
+    );
+    res.json({ preferences: next });
+  });
+
+  router.patch('/profile', requireAuth, (req, res) => {
+    const username =
+      req.body?.username !== undefined
+        ? String(req.body.username).trim()
+        : req.user.username;
+    const email =
+      req.body?.email !== undefined
+        ? String(req.body.email).trim().toLowerCase()
+        : req.user.email;
+
+    if (!/^[a-zA-Z0-9_-]{3,32}$/.test(username)) {
+      return res.status(400).json({
+        error: 'Username must be 3–32 characters using letters, numbers, underscores, or hyphens.',
+      });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ error: 'Please enter a valid email address.' });
+    }
+
+    const conflict = db
+      .prepare('SELECT id FROM users WHERE (username = ? OR email = ?) AND id != ? LIMIT 1')
+      .get(username, email, req.user.id);
+    if (conflict) {
+      return res.status(409).json({ error: 'That username or email is already taken.' });
+    }
+
+    db.prepare("UPDATE users SET username = ?, email = ?, updated_at = datetime('now') WHERE id = ?").run(
+      username,
+      email,
+      req.user.id
+    );
+
+    const updated = db
+      .prepare('SELECT id, username, email, role, is_active, preferences, created_at FROM users WHERE id = ?')
+      .get(req.user.id);
+
+    res.json({
+      user: {
+        ...updated,
+        is_active: Boolean(updated.is_active),
+        preferences: parseUserPreferences(updated.preferences),
+      },
+    });
   });
 
   router.patch('/password', requireAuth, (req, res) => {

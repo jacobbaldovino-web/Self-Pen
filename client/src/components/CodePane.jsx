@@ -193,10 +193,12 @@ export default function CodePane({
   autoSemicolon = false,
   wordWrap = false,
   fontSize = 13,
+  tabSize = 2,
 }) {
   const hostRef = useRef(null);
   const viewRef = useRef(null);
   const wrapCompartmentRef = useRef(new Compartment());
+  const tabCompartmentRef = useRef(new Compartment());
   const onChangeRef = useRef(onChange);
   const onRunRef = useRef(onRun);
   const onSaveRef = useRef(onSave);
@@ -279,7 +281,7 @@ export default function CodePane({
         bracketMatching(),
         closeBrackets(),
         indentOnInput(),
-        indentUnit.of('  '),
+        tabCompartmentRef.current.of(indentUnit.of(' '.repeat(tabSize === 4 ? 4 : 2))),
         wrapCompartmentRef.current.of(wordWrap ? EditorView.lineWrapping : []),
         search({ top: true }),
         getLanguageExtension(language),
@@ -327,6 +329,17 @@ export default function CodePane({
       effects: wrapCompartmentRef.current.reconfigure(wordWrap ? EditorView.lineWrapping : []),
     });
   }, [wordWrap]);
+
+  // Update indent unit live when tab size changes
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({
+      effects: tabCompartmentRef.current.reconfigure(
+        indentUnit.of(' '.repeat(tabSize === 4 ? 4 : 2))
+      ),
+    });
+  }, [tabSize]);
 
   // Keep CodeMirror synced when pen is loaded, formatted, or reset externally
   useEffect(() => {

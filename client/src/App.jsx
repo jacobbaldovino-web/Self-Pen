@@ -9,6 +9,7 @@ import MyPensPage from './pages/MyPensPage.jsx';
 import AuthPage from './pages/AuthPage.jsx';
 import SetupWizardPage from './pages/SetupWizardPage.jsx';
 import AdminPage from './pages/AdminPage.jsx';
+import SettingsPage from './pages/SettingsPage.jsx';
 
 export default function App() {
   const { loading, setupRequired, config, user } = useApp();
@@ -47,6 +48,7 @@ export default function App() {
           <Route path="/p/:slug" element={<EditorPage />} />
           <Route path="/explore" element={<ExplorePage />} />
           <Route path="/my-pens" element={user ? <MyPensPage /> : <Navigate to="/auth" replace />} />
+          <Route path="/settings" element={user ? <SettingsPage /> : <Navigate to="/auth" replace />} />
           <Route path="/auth" element={<AuthPage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="/setup" element={<Navigate to="/" replace />} />

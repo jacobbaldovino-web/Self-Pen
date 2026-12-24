@@ -1,13 +1,34 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { PenTool, LogOut } from 'lucide-react';
+import { PenTool, LogOut, Settings, Shield, ChevronDown } from 'lucide-react';
 import { useApp } from '../context/AppContext.jsx';
 
 export default function Navbar() {
   const { config, user, logout } = useApp();
   const navigate = useNavigate();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [menuOpen]);
 
   const handleLogout = async () => {
+    setMenuOpen(false);
     await logout();
     navigate('/');
   };
@@ -40,32 +61,80 @@ export default function Navbar() {
               My Pens
             </NavLink>
           )}
-          {user?.role === 'admin' && (
-            <NavLink to="/admin" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-              Admin
-            </NavLink>
-          )}
         </nav>
       </div>
 
       <div className="navbar-right">
         {user ? (
-          <>
-            <span className="avatar-pill" title={`Signed in as ${user.username}`}>
-              <span className="avatar-circle">{user.username.slice(0, 2)}</span>
-              <span>{user.username}</span>
-            </span>
+          <div className="dropdown" ref={menuRef}>
             <button
               type="button"
-              className="btn btn-sm btn-icon"
-              onClick={handleLogout}
-              title="Sign out"
-              aria-label="Sign out"
-              id="btn-logout"
+              className={`avatar-pill ${menuOpen ? 'open' : ''}`}
+              onClick={() => setMenuOpen((open) => !open)}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              id="btn-user-menu"
+              title={`Account (${user.username})`}
             >
-              <LogOut size={14} />
+              <span className="avatar-circle">{user.username.slice(0, 2)}</span>
+              <span>{user.username}</span>
+              <ChevronDown size={13} style={{ color: 'var(--ink-subtle)' }} />
             </button>
-          </>
+
+            {menuOpen && (
+              <div className="dropdown-menu" style={{ minWidth: 210 }} role="menu">
+                <div style={{ padding: '6px 10px 8px' }}>
+                  <div style={{ fontWeight: 600, fontSize: 13 }}>{user.username}</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--ink-muted)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {user.email}
+                  </div>
+                </div>
+
+                <div className="dropdown-divider" />
+
+                <button
+                  type="button"
+                  className="dropdown-item-btn"
+                  id="menu-settings"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    navigate('/settings');
+                  }}
+                >
+                  <Settings size={14} />
+                  Settings
+                </button>
+
+                {user.role === 'admin' && (
+                  <button
+                    type="button"
+                    className="dropdown-item-btn"
+                    id="menu-admin"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      navigate('/admin');
+                    }}
+                  >
+                    <Shield size={14} />
+                    Admin Dashboard
+                  </button>
+                )}
+
+                <div className="dropdown-divider" />
+
+                <button
+                  type="button"
+                  className="dropdown-item-btn"
+                  style={{ color: 'var(--error)' }}
+                  id="btn-logout"
+                  onClick={handleLogout}
+                >
+                  <LogOut size={14} />
+                  Sign out
+                </button>
+              </div>
+            )}
+          </div>
         ) : (
           <Link to="/auth" className="btn btn-sm btn-soft" id="btn-signin-nav">
             Sign in

@@ -16,6 +16,11 @@ import {
   Menu,
   Package,
   Wand2,
+  Monitor,
+  Tablet,
+  Smartphone,
+  Maximize2,
+  Minimize2,
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext.jsx';
@@ -74,7 +79,8 @@ function makeSnapshot({ title, html, css, js, externalCss, externalJs }) {
 export default function EditorPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
-  const { config, user, showToast } = useApp();
+  const { config, user, updatePreferences, showToast } = useApp();
+  const prefs = user?.preferences;
 
   const [penMeta, setPenMeta] = useState(null);
   const [title, setTitle] = useState('Untitled Pen');
@@ -83,51 +89,90 @@ export default function EditorPage() {
   const [js, setJs] = useState(config?.starter_js || '');
   const [externalCss, setExternalCss] = useState([]);
   const [externalJs, setExternalJs] = useState([]);
-  const [layout, setLayoutState] = useState(() => readSavedLayout(config?.default_layout));
-  const [autoSemicolon, setAutoSemicolonState] = useState(() => readSavedAutoSemicolon());
-  const [wordWrap, setWordWrapState] = useState(() => readSavedWordWrap());
-  const [fontSize, setFontSizeState] = useState(() => readSavedFontSize());
+  const [layout, setLayoutState] = useState(
+    () => prefs?.layout || readSavedLayout(config?.default_layout)
+  );
+  const [autoSemicolon, setAutoSemicolonState] = useState(() =>
+    prefs ? Boolean(prefs.auto_semicolon) : readSavedAutoSemicolon()
+  );
+  const [wordWrap, setWordWrapState] = useState(() =>
+    prefs ? Boolean(prefs.word_wrap) : readSavedWordWrap()
+  );
+  const [fontSize, setFontSizeState] = useState(() =>
+    prefs?.font_size || readSavedFontSize()
+  );
+  const tabSize = prefs?.tab_size === 4 ? 4 : 2;
   const [activeTab, setActiveTab] = useState('html');
-  const [autoRun, setAutoRun] = useState(config?.auto_run !== false);
+  const [autoRun, setAutoRunState] = useState(() =>
+    prefs?.auto_run !== null && prefs?.auto_run !== undefined
+      ? Boolean(prefs.auto_run)
+      : config?.auto_run !== false
+  );
+  const [viewport, setViewport] = useState('full');
+  const [previewExpanded, setPreviewExpanded] = useState(false);
   const [splitPct, setSplitPct] = useState(48);
   const [dragging, setDragging] = useState(false);
 
-  const setLayout = useCallback((nextLayout) => {
-    setLayoutState(nextLayout);
-    try {
-      window.localStorage.setItem('selfpen_layout', nextLayout);
-    } catch {
-      // Ignore storage errors
-    }
-  }, []);
+  const setLayout = useCallback(
+    (nextLayout) => {
+      setLayoutState(nextLayout);
+      try {
+        window.localStorage.setItem('selfpen_layout', nextLayout);
+      } catch {
+        // Ignore storage errors
+      }
+      if (user) updatePreferences({ layout: nextLayout });
+    },
+    [user, updatePreferences]
+  );
 
-  const setAutoSemicolon = useCallback((enabled) => {
-    setAutoSemicolonState(enabled);
-    try {
-      window.localStorage.setItem('selfpen_auto_semicolon', String(enabled));
-    } catch {
-      // Ignore storage errors
-    }
-  }, []);
+  const setAutoRun = useCallback(
+    (enabled) => {
+      setAutoRunState(enabled);
+      if (user) updatePreferences({ auto_run: enabled });
+    },
+    [user, updatePreferences]
+  );
 
-  const setWordWrap = useCallback((enabled) => {
-    setWordWrapState(enabled);
-    try {
-      window.localStorage.setItem('selfpen_word_wrap', String(enabled));
-    } catch {
-      // Ignore storage errors
-    }
-  }, []);
+  const setAutoSemicolon = useCallback(
+    (enabled) => {
+      setAutoSemicolonState(enabled);
+      try {
+        window.localStorage.setItem('selfpen_auto_semicolon', String(enabled));
+      } catch {
+        // Ignore storage errors
+      }
+      if (user) updatePreferences({ auto_semicolon: enabled });
+    },
+    [user, updatePreferences]
+  );
 
-  const setFontSize = useCallback((nextSize) => {
-    const clamped = Math.max(11, Math.min(20, nextSize));
-    setFontSizeState(clamped);
-    try {
-      window.localStorage.setItem('selfpen_font_size', String(clamped));
-    } catch {
-      // Ignore storage errors
-    }
-  }, []);
+  const setWordWrap = useCallback(
+    (enabled) => {
+      setWordWrapState(enabled);
+      try {
+        window.localStorage.setItem('selfpen_word_wrap', String(enabled));
+      } catch {
+        // Ignore storage errors
+      }
+      if (user) updatePreferences({ word_wrap: enabled });
+    },
+    [user, updatePreferences]
+  );
+
+  const setFontSize = useCallback(
+    (nextSize) => {
+      const clamped = Math.max(11, Math.min(20, nextSize));
+      setFontSizeState(clamped);
+      try {
+        window.localStorage.setItem('selfpen_font_size', String(clamped));
+      } catch {
+        // Ignore storage errors
+      }
+      if (user) updatePreferences({ font_size: clamped });
+    },
+    [user, updatePreferences]
+  );
 
   const [logs, setLogs] = useState([]);
   const [consoleOpen, setConsoleOpen] = useState(false);
@@ -149,6 +194,7 @@ export default function EditorPage() {
 
   const workspaceRef = useRef(null);
   const optionsRef = useRef(null);
+  const iframeRef = useRef(null);
   const isOwner = Boolean(user && penMeta && (user.id === penMeta.user_id || user.role === 'admin'));
   const aiAvailable = Boolean(config?.ai_enabled && (user || config?.ai_allow_guests));
   const externalCount = externalCss.length + externalJs.length;
@@ -794,154 +840,90 @@ export default function EditorPage() {
         </div>
       </div>
 
-      <main className={`workspace layout-${layout}`} ref={workspaceRef}>
-        {layout === 'quad' ? (
-          <>
-            <CodePane
-              language="html"
-              label="HTML"
-              value={html}
-              onChange={setHtml}
-              onRun={() => executePreview()}
-            />
-            <CodePane
-              language="js"
-              label="JS"
-              value={js}
-              onChange={setJs}
-              onRun={() => executePreview()}
-              autoSemicolon={autoSemicolon}
-            />
-            <CodePane
-              language="css"
-              label="CSS"
-              value={css}
-              onChange={setCss}
-              onRun={() => executePreview()}
-            />
+      <main
+        className={`workspace layout-${layout} ${previewExpanded ? 'preview-expanded' : ''}`}
+        ref={workspaceRef}
+      >
+        {(() => {
+          const previewWidth =
+            viewport === 'mobile' ? '390px' : viewport === 'tablet' ? '768px' : '100%';
+          const handleEvalConsole = (code) => {
+            const time = new Date().toLocaleTimeString([], { hour12: false });
+            setLogs((prev) => [...prev.slice(-199), { level: 'command', text: code, time }]);
+            iframeRef.current?.contentWindow?.postMessage(
+              { __selfpen_eval: true, channel: channelId, code },
+              '*'
+            );
+          };
+          const previewNode = (
             <div className="preview-region">
               <div className="preview-header">
-                <span>Preview</span>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-icon"
-                  style={{ height: 22, width: 22 }}
-                  onClick={() => executePreview()}
-                  title="Reload preview"
-                  aria-label="Reload preview"
-                >
-                  <RotateCcw size={12} />
-                </button>
-              </div>
-              <div className="preview-iframe-wrap">
-                <iframe
-                  key={runCounter}
-                  title="Live Preview"
-                  className="preview-iframe"
-                  sandbox="allow-scripts allow-modals allow-forms allow-popups"
-                  srcDoc={srcDoc}
-                />
-              </div>
-              <ConsolePanel
-                logs={logs}
-                isOpen={consoleOpen}
-                onToggle={() => setConsoleOpen((o) => !o)}
-                onClear={() => setLogs([])}
-                aiAvailable={aiAvailable}
-                onAskHint={setAiContext}
-              />
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="editors-region" style={editorsStyle}>
-              {layout === 'tabs' ? (
-                <>
-                  <div className="editor-tabs-bar" role="tablist">
-                    {[
-                      { id: 'html', label: 'HTML' },
-                      { id: 'css', label: 'CSS' },
-                      { id: 'js', label: 'JS' },
-                    ].map((tab) => (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={activeTab === tab.id}
-                        className={`editor-tab-btn ${activeTab === tab.id ? 'active' : ''}`}
-                        onClick={() => setActiveTab(tab.id)}
-                      >
-                        <span className={`lang-dot lang-dot-${tab.id}`} />
-                        {tab.label}
-                      </button>
-                    ))}
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  Preview
+                  {viewport !== 'full' && (
+                    <span style={{ fontWeight: 500, letterSpacing: 0, opacity: 0.75 }}>
+                      ({previewWidth})
+                    </span>
+                  )}
+                </span>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <div className="preview-viewport-controls" role="group" aria-label="Preview viewport">
+                    <button
+                      type="button"
+                      className={`preview-ctrl-btn ${viewport === 'full' ? 'active' : ''}`}
+                      onClick={() => setViewport('full')}
+                      title="Desktop / Full width"
+                      aria-label="Full width preview"
+                    >
+                      <Monitor size={12} />
+                    </button>
+                    <button
+                      type="button"
+                      className={`preview-ctrl-btn ${viewport === 'tablet' ? 'active' : ''}`}
+                      onClick={() => setViewport('tablet')}
+                      title="Tablet (768px)"
+                      aria-label="Tablet preview"
+                    >
+                      <Tablet size={12} />
+                    </button>
+                    <button
+                      type="button"
+                      className={`preview-ctrl-btn ${viewport === 'mobile' ? 'active' : ''}`}
+                      onClick={() => setViewport('mobile')}
+                      title="Mobile (390px)"
+                      aria-label="Mobile preview"
+                    >
+                      <Smartphone size={12} />
+                    </button>
                   </div>
-                  <CodePane
-                    language={activeTab}
-                    label={activeTab.toUpperCase()}
-                    value={activeTab === 'html' ? html : activeTab === 'css' ? css : js}
-                    onChange={activeTab === 'html' ? setHtml : activeTab === 'css' ? setCss : setJs}
-                    onRun={() => executePreview()}
-                    showHeader={false}
-                    autoSemicolon={activeTab === 'js' ? autoSemicolon : false}
-                  />
-                </>
-              ) : (
-                <>
-                  <CodePane
-                    language="html"
-                    label="HTML"
-                    value={html}
-                    onChange={setHtml}
-                    onRun={() => executePreview()}
-                  />
-                  <CodePane
-                    language="css"
-                    label="CSS"
-                    value={css}
-                    onChange={setCss}
-                    onRun={() => executePreview()}
-                  />
-                  <CodePane
-                    language="js"
-                    label="JS"
-                    value={js}
-                    onChange={setJs}
-                    onRun={() => executePreview()}
-                    autoSemicolon={autoSemicolon}
-                  />
-                </>
-              )}
-            </div>
-
-            <div
-              className={`splitter ${layout === 'top' ? 'splitter-horizontal' : 'splitter-vertical'} ${
-                dragging ? 'dragging' : ''
-              }`}
-              onMouseDown={() => setDragging(true)}
-              role="separator"
-              aria-orientation={layout === 'top' ? 'horizontal' : 'vertical'}
-            />
-
-            <div className="preview-region">
-              <div className="preview-header">
-                <span>Preview</span>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-icon"
-                  style={{ height: 22, width: 22 }}
-                  onClick={() => executePreview()}
-                  title="Reload preview"
-                  aria-label="Reload preview"
-                >
-                  <RotateCcw size={12} />
-                </button>
+                  <button
+                    type="button"
+                    className="preview-ctrl-btn"
+                    onClick={() => setPreviewExpanded((v) => !v)}
+                    title={previewExpanded ? 'Exit full preview' : 'Expand preview'}
+                    aria-label={previewExpanded ? 'Exit full preview' : 'Expand preview'}
+                    id="btn-expand-preview"
+                  >
+                    {previewExpanded ? <Minimize2 size={12} /> : <Maximize2 size={12} />}
+                  </button>
+                  <button
+                    type="button"
+                    className="preview-ctrl-btn"
+                    onClick={() => executePreview()}
+                    title="Reload preview"
+                    aria-label="Reload preview"
+                  >
+                    <RotateCcw size={12} />
+                  </button>
+                </div>
               </div>
               <div className="preview-iframe-wrap">
                 <iframe
+                  ref={iframeRef}
                   key={runCounter}
                   title="Live Preview"
-                  className="preview-iframe"
+                  className={`preview-iframe ${viewport !== 'full' ? 'viewport-constrained' : ''}`}
+                  style={{ width: previewWidth, maxWidth: '100%' }}
                   sandbox="allow-scripts allow-modals allow-forms allow-popups"
                   srcDoc={srcDoc}
                 />
@@ -951,12 +933,153 @@ export default function EditorPage() {
                 isOpen={consoleOpen}
                 onToggle={() => setConsoleOpen((o) => !o)}
                 onClear={() => setLogs([])}
+                onEval={handleEvalConsole}
                 aiAvailable={aiAvailable}
                 onAskHint={setAiContext}
               />
             </div>
-          </>
-        )}
+          );
+
+          if (layout === 'quad') {
+            return (
+              <>
+                <CodePane
+                  language="html"
+                  label="HTML"
+                  value={html}
+                  onChange={setHtml}
+                  onRun={() => executePreview()}
+                  onSave={handleSave}
+                  onFormat={handleFormatPane}
+                  wordWrap={wordWrap}
+                  fontSize={fontSize}
+                  tabSize={tabSize}
+                />
+                <CodePane
+                  language="js"
+                  label="JS"
+                  value={js}
+                  onChange={setJs}
+                  onRun={() => executePreview()}
+                  onSave={handleSave}
+                  onFormat={handleFormatPane}
+                  wordWrap={wordWrap}
+                  fontSize={fontSize}
+                  tabSize={tabSize}
+                  autoSemicolon={autoSemicolon}
+                />
+                <CodePane
+                  language="css"
+                  label="CSS"
+                  value={css}
+                  onChange={setCss}
+                  onRun={() => executePreview()}
+                  onSave={handleSave}
+                  onFormat={handleFormatPane}
+                  wordWrap={wordWrap}
+                  fontSize={fontSize}
+                  tabSize={tabSize}
+                />
+                {previewNode}
+              </>
+            );
+          }
+
+          return (
+            <>
+              <div className="editors-region" style={editorsStyle}>
+                {layout === 'tabs' ? (
+                  <>
+                    <div className="editor-tabs-bar" role="tablist">
+                      {[
+                        { id: 'html', label: 'HTML' },
+                        { id: 'css', label: 'CSS' },
+                        { id: 'js', label: 'JS' },
+                      ].map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={activeTab === tab.id}
+                          className={`editor-tab-btn ${activeTab === tab.id ? 'active' : ''}`}
+                          onClick={() => setActiveTab(tab.id)}
+                        >
+                          <span className={`lang-dot lang-dot-${tab.id}`} />
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+                    <CodePane
+                      language={activeTab}
+                      label={activeTab.toUpperCase()}
+                      value={activeTab === 'html' ? html : activeTab === 'css' ? css : js}
+                      onChange={activeTab === 'html' ? setHtml : activeTab === 'css' ? setCss : setJs}
+                      onRun={() => executePreview()}
+                      onSave={handleSave}
+                      onFormat={handleFormatPane}
+                      wordWrap={wordWrap}
+                      fontSize={fontSize}
+                      tabSize={tabSize}
+                      showHeader={false}
+                      autoSemicolon={activeTab === 'js' ? autoSemicolon : false}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <CodePane
+                      language="html"
+                      label="HTML"
+                      value={html}
+                      onChange={setHtml}
+                      onRun={() => executePreview()}
+                      onSave={handleSave}
+                      onFormat={handleFormatPane}
+                      wordWrap={wordWrap}
+                      fontSize={fontSize}
+                      tabSize={tabSize}
+                    />
+                    <CodePane
+                      language="css"
+                      label="CSS"
+                      value={css}
+                      onChange={setCss}
+                      onRun={() => executePreview()}
+                      onSave={handleSave}
+                      onFormat={handleFormatPane}
+                      wordWrap={wordWrap}
+                      fontSize={fontSize}
+                      tabSize={tabSize}
+                    />
+                    <CodePane
+                      language="js"
+                      label="JS"
+                      value={js}
+                      onChange={setJs}
+                      onRun={() => executePreview()}
+                      onSave={handleSave}
+                      onFormat={handleFormatPane}
+                      wordWrap={wordWrap}
+                      fontSize={fontSize}
+                      tabSize={tabSize}
+                      autoSemicolon={autoSemicolon}
+                    />
+                  </>
+                )}
+              </div>
+
+              <div
+                className={`splitter ${layout === 'top' ? 'splitter-horizontal' : 'splitter-vertical'} ${
+                  dragging ? 'dragging' : ''
+                }`}
+                onMouseDown={() => setDragging(true)}
+                role="separator"
+                aria-orientation={layout === 'top' ? 'horizontal' : 'vertical'}
+              />
+
+              {previewNode}
+            </>
+          );
+        })()}
       </main>
 
       {shareOpen && (

@@ -849,8 +849,11 @@ select {
 .preview-iframe-wrap {
   flex: 1;
   min-height: 0;
-  background: #ffffff;
+  background: var(--bg);
   position: relative;
+  display: flex;
+  justify-content: center;
+  overflow: auto;
 }
 
 .preview-iframe {
@@ -858,6 +861,57 @@ select {
   height: 100%;
   border: none;
   display: block;
+  background: #ffffff;
+}
+
+.preview-iframe.viewport-constrained {
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+
+.preview-viewport-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.preview-ctrl-btn {
+  width: 22px;
+  height: 20px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-subtle);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.preview-ctrl-btn:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.preview-ctrl-btn.active {
+  background: var(--surface);
+  color: var(--accent-ink);
+  box-shadow: var(--shadow-xs);
+}
+
+.workspace.preview-expanded .editors-region,
+.workspace.preview-expanded .splitter,
+.workspace.preview-expanded .code-pane {
+  display: none;
+}
+
+.workspace.preview-expanded .preview-region {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+  width: 100%;
+  height: 100%;
 }
 
 .console-panel {
@@ -869,7 +923,45 @@ select {
 }
 
 .console-panel.open {
-  height: 185px;
+  height: 210px;
+}
+
+.console-repl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+  flex-shrink: 0;
+}
+
+.console-repl-prompt {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-ink);
+  user-select: none;
+}
+
+.console-repl-input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink);
+  padding: 3px 0;
+  outline: none;
+}
+
+.console-row.command {
+  color: var(--ink-muted);
+  background: color-mix(in srgb, var(--surface-subtle) 55%, transparent);
+}
+
+.console-row.result {
+  color: var(--accent-ink);
 }
 
 .console-header {

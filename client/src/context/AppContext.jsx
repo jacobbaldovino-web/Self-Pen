@@ -35,12 +35,14 @@ export function AppProvider({ children }) {
     refreshConfig();
   }, [refreshConfig]);
 
-  // Apply theme, custom accent, title, and favicon whenever config updates
+  // Apply theme (personal override when signed in, otherwise site default), accent, title, favicon
   useEffect(() => {
     if (!config) return;
     const root = document.documentElement;
-    root.setAttribute('data-theme', config.theme_preset || 'sage-linen');
-    if (config.custom_accent) {
+    const userTheme = user?.preferences?.theme_override || '';
+    const activeTheme = userTheme || config.theme_preset || 'sage-linen';
+    root.setAttribute('data-theme', activeTheme);
+    if (!userTheme && config.custom_accent) {
       root.style.setProperty('--custom-accent', config.custom_accent);
     } else {
       root.style.removeProperty('--custom-accent');
@@ -56,7 +58,31 @@ export function AppProvider({ children }) {
       }
       link.href = config.favicon_url;
     }
-  }, [config]);
+  }, [config, user?.preferences?.theme_override]);
+
+  const updatePreferences = useCallback(async (patch) => {
+    if (!user) return null;
+    // Optimistically apply locally
+    setUser((prev) =>
+      prev
+        ? {
+            ...prev,
+            preferences: { ...(prev.preferences || {}), ...patch },
+          }
+        : prev
+    );
+    try {
+      const data = await apiFetch('/api/auth/preferences', {
+        method: 'PUT',
+        body: patch,
+      });
+      setUser((prev) => (prev ? { ...prev, preferences: data.preferences } : prev));
+      return data.preferences;
+    } catch (err) {
+      showToast(err.message);
+      return null;
+    }
+  }, [user, showToast]);
 
   const logout = useCallback(async () => {
     await apiFetch('/api/auth/logout', { method: 'POST' });
@@ -73,6 +99,7 @@ export function AppProvider({ children }) {
     themes,
     user,
     setUser,
+    updatePreferences,
     refreshConfig,
     logout,
     showToast,

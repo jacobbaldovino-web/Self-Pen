@@ -189,6 +189,38 @@ test('full Self-Pen lifecycle: setup, auth modes, invites, pens, admin, and AI h
     assert.equal(putSettings.data.public_config.site_name, 'Studio Pen');
     assert.equal(putSettings.data.settings.ai_api_key_set, true);
     assert.equal(putSettings.data.settings.ai_api_key, '');
+
+    // 8. Cloud-synced user preferences & profile update
+    const prefRes = await srv.req('/api/auth/preferences', {
+      method: 'PUT',
+      cookie: bobCookie,
+      body: {
+        layout: 'quad',
+        auto_semicolon: true,
+        word_wrap: true,
+        font_size: 15,
+        tab_size: 4,
+        theme_override: 'lavender-slate',
+      },
+    });
+    assert.equal(prefRes.status, 200);
+    assert.equal(prefRes.data.preferences.layout, 'quad');
+    assert.equal(prefRes.data.preferences.font_size, 15);
+    assert.equal(prefRes.data.preferences.tab_size, 4);
+    assert.equal(prefRes.data.preferences.theme_override, 'lavender-slate');
+
+    const getPref = await srv.req('/api/auth/preferences', { cookie: bobCookie });
+    assert.equal(getPref.status, 200);
+    assert.equal(getPref.data.preferences.auto_semicolon, true);
+
+    const profileRes = await srv.req('/api/auth/profile', {
+      method: 'PATCH',
+      cookie: bobCookie,
+      body: { username: 'bobby', email: 'bobby@example.com' },
+    });
+    assert.equal(profileRes.status, 200);
+    assert.equal(profileRes.data.user.username, 'bobby');
+    assert.equal(profileRes.data.user.preferences.theme_override, 'lavender-slate');
   } finally {
     await srv.close();
   }

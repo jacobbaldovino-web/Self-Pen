@@ -21,12 +21,21 @@ export function initDatabase() {
   db.exec(schema);
 
   seedDefaultSettings(db);
+  migrateUsersPreferences(db);
   migratePensLayoutConstraint(db);
   migratePensExternalResources(db);
   maybeSeedEnvAdmin(db);
   pruneExpiredSessions(db);
 
   return db;
+}
+
+function migrateUsersPreferences(db) {
+  const cols = db.prepare("PRAGMA table_info('users')").all();
+  const names = new Set(cols.map((c) => c.name));
+  if (!names.has('preferences')) {
+    db.exec("ALTER TABLE users ADD COLUMN preferences TEXT NOT NULL DEFAULT '{}'");
+  }
 }
 
 function migratePensExternalResources(db) {

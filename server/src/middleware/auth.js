@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { COOKIE_SECURE, SESSION_COOKIE_NAME, SESSION_TTL_DAYS } from '../config.js';
 import { hasAdminUser } from '../db/database.js';
+import { parseUserPreferences } from '../services/userPreferences.js';
 
 export function hashSessionToken(token, secret) {
   return crypto.createHmac('sha256', secret).update(token).digest('hex');
@@ -52,7 +53,7 @@ export function attachUser(db, secret) {
     const id = hashSessionToken(token, secret);
     const row = db
       .prepare(
-        `SELECT u.id, u.username, u.email, u.role, u.is_active, u.created_at, s.expires_at
+        `SELECT u.id, u.username, u.email, u.role, u.is_active, u.preferences, u.created_at, s.expires_at
          FROM sessions s
          JOIN users u ON u.id = s.user_id
          WHERE s.id = ?`
@@ -72,6 +73,7 @@ export function attachUser(db, secret) {
       email: row.email,
       role: row.role,
       is_active: Boolean(row.is_active),
+      preferences: parseUserPreferences(row.preferences),
       created_at: row.created_at,
     };
     next();
