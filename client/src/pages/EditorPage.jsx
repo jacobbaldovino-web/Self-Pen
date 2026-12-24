@@ -195,6 +195,7 @@ export default function EditorPage() {
   const [resourcesOpen, setResourcesOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [pendingTemplate, setPendingTemplate] = useState(null);
+  const [draftVisibility, setDraftVisibility] = useState('public');
   const [aiContext, setAiContext] = useState(null);
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [savedSnapshot, setSavedSnapshot] = useState('');
@@ -273,6 +274,7 @@ export default function EditorPage() {
     if (!slug) {
       setPenMeta(null);
       setTitle('Untitled Pen');
+      setDraftVisibility('public');
       const sHtml = config?.starter_html || '';
       const sCss = config?.starter_css || '';
       const sJs = config?.starter_js || '';
@@ -477,7 +479,7 @@ export default function EditorPage() {
             css,
             js,
             layout,
-            visibility: 'public',
+            visibility: draftVisibility,
             external_css: externalCss,
             external_js: externalJs,
           },
@@ -639,12 +641,23 @@ export default function EditorPage() {
               by {penMeta.author}
             </span>
           )}
-          {penMeta?.visibility && (
+          {penMeta?.visibility ? (
             <VisibilityBadge
               visibility={penMeta.visibility}
               editable={isOwner}
               onChange={handleVisibilityChange}
             />
+          ) : (
+            user && (
+              <VisibilityBadge
+                visibility={draftVisibility}
+                editable
+                onChange={(next) => {
+                  setDraftVisibility(next);
+                  showToast(`Visibility set to ${next} (on save)`);
+                }}
+              />
+            )
           )}
         </div>
 
