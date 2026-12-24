@@ -115,6 +115,9 @@ export default function EditorPage() {
   const [previewExpanded, setPreviewExpanded] = useState(false);
   const [splitPct, setSplitPct] = useState(48);
   const [dragging, setDragging] = useState(false);
+  const [quadColPct, setQuadColPct] = useState(50);
+  const [quadRowPct, setQuadRowPct] = useState(50);
+  const [quadDrag, setQuadDrag] = useState(null); // 'col' | 'row' | 'both' | null
 
   const setLayout = useCallback(
     (nextLayout) => {
